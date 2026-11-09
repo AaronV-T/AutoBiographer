@@ -36,6 +36,7 @@ local headerDescriptions = {
   ["Times Rolled"] = "How many times your character rolled this number in the selected level range.",
   ["Roll Type"] = "Whether you rolled Need or Greed for the item. Passes, disenchant and transmog rolls are not included.",
   ["Rolled At"] = "When AutoBiographer observed your item-roll result.",
+  Result = "Whether you won the item roll. Unknown means the outcome is pending, unavailable, or was not recorded by an older addon version.",
   AH = "Items acquired from the auction house.",
   COD = "Items acquired through cash-on-delivery mail.",
   Create = "Items created by crafting.",
@@ -294,15 +295,16 @@ function AutoBiographer_StatisticsWindow:GetTableData(minLevel, maxLevel)
     end
   elseif (self.StatisticsDisplayMode == AutoBiographerEnum.StatisticsDisplayMode.ItemRolls) then
     tableData = {
-      HeaderValues = { "Item Name", "Roll", "Roll Type", "Rolled At" },
-      RowOffsets = { 0, 350, 450, 550, 765 },
+      HeaderValues = { "Item Name", "Roll", "Roll Type", "Rolled At", "Result" },
+      RowOffsets = { 0, 300, 380, 480, 695, 765 },
       Rows = {},
-      NonAdditiveColumns = { [2] = true, [3] = true, [4] = true },
+      NonAdditiveColumns = { [2] = true, [3] = true, [4] = true, [5] = true },
     }
     for _, roll in ipairs(Controller:GetAggregatedItemRolls(minLevel, maxLevel)) do
       local item = Controller.CharacterData.Catalogs.ItemCatalog[roll.ItemId]
       local row = { item and item.Name or ("Item ID: " .. roll.ItemId), roll.Roll,
-        roll.RollType == Enum.LootRollType.Need and "Need" or "Greed", date("%Y-%m-%d %H:%M:%S", roll.Timestamp) }
+        roll.RollType == Enum.LootRollType.Need and "Need" or "Greed", date("%Y-%m-%d %H:%M:%S", roll.Timestamp),
+        roll.Won == true and "Won" or roll.Won == false and "Lost" or "Unknown" }
       row.ItemId = roll.ItemId
       table.insert(tableData.Rows, row)
     end

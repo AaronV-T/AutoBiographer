@@ -404,7 +404,7 @@ end
 RollStatistics = {}
 function RollStatistics.New()
   return {
-    ItemRolls = {}, -- Array<{ Timestamp, ItemId, Roll, RollType }>; names live in ItemCatalog.
+    ItemRolls = {}, -- Array<{ Timestamp, ItemId, Roll, RollType, Won? }>; nil means unknown; names live in ItemCatalog.
     RandomRolls = {}, -- Dict<roll number (1-100), count>; only rolls with exactly this range.
   }
 end

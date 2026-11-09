@@ -1,6 +1,6 @@
 AutoBiographer_Rolls = {
   Started = false,
-  SeenLootRolls = {}, -- Runtime only; don't count the same history row on every update.
+  SeenLootRolls = {}, -- Runtime only; saved record references, or true for pre-login history.
   LastRandomRollLineId = nil,
 }
 
@@ -47,9 +47,13 @@ end
 function Rolls:OnLootHistoryChanged()
   if (not self.Started) then return end
   for _, result in ipairs(Api.GetPlayerLootRolls()) do
-    if (not self.SeenLootRolls[result.Key]) then
-      self.SeenLootRolls[result.Key] = true
-      Controller:OnItemRolled(time(), result.ItemId, result.Roll, result.RollType, result.ItemLink)
+    local record = self.SeenLootRolls[result.Key]
+    if (not record) then
+      self.SeenLootRolls[result.Key] = Controller:OnItemRolled(time(), result.ItemId, result.Roll, result.RollType, result.ItemLink, result.Won)
+    elseif (type(record) == "table" and result.Won ~= nil) then
+      -- The roll number can arrive before the winner. Update the original
+      -- level's record instead of counting a second roll when it resolves.
+      record.Won = result.Won
     end
   end
 end

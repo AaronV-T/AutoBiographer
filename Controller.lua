@@ -1043,13 +1043,13 @@ function Controller:OnGuildRankChanged(timestamp, guildRankIndex, guildRankName)
   self:AddEvent(GuildRankChangedEvent.New(timestamp, guildRankIndex, guildRankName))
 end
 
-function Controller:OnItemRolled(timestamp, itemId, roll, rollType, itemLink)
+function Controller:OnItemRolled(timestamp, itemId, roll, rollType, itemLink, won)
   local name, link, rarity, level, minLevel, itemType, itemSubType = Api.GetItemInfo(itemId)
   if (not name and itemLink) then name = itemLink:match("%[(.-)%]") end
   self:UpdateCatalogItem(CatalogItem.New(itemId, name, rarity, level, itemType, itemSubType))
-  table.insert(self:GetCurrentLevelStatistics().RollStatistics.ItemRolls, {
-    Timestamp = timestamp, ItemId = itemId, Roll = roll, RollType = rollType,
-  })
+  local record = { Timestamp = timestamp, ItemId = itemId, Roll = roll, RollType = rollType, Won = won }
+  table.insert(self:GetCurrentLevelStatistics().RollStatistics.ItemRolls, record)
+  return record
 end
 
 function Controller:OnJoinedGuild(timestamp, guildName)

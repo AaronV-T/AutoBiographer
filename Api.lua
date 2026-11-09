@@ -268,12 +268,14 @@ function Api.GetPlayerLootRolls()
   local history = C_LootHistory
   if (not history) then return results end
   local types = AutoBiographerEnum.LootRollType
-  local function Add(key, link, roll, rollType)
+  local function Add(key, link, roll, rollType, won)
     if (not IsReadable(link, "string") or not IsReadable(roll, "number") or roll < 0 or roll > 100
         or roll ~= math.floor(roll) or rollType == nil) then return end
     local itemId = tonumber(link:match("item:(%d+)"))
     if (not itemId or itemId <= 0) then return end
-    results[#results + 1] = { Key = key, ItemId = itemId, ItemLink = link, Roll = roll, RollType = rollType }
+    local result = { Key = key, ItemId = itemId, ItemLink = link, Roll = roll, RollType = rollType }
+    if (IsReadable(won, "boolean")) then result.Won = won end
+    results[#results + 1] = result
   end
 
   if (history.GetAllEncounterInfos and history.GetSortedDropsForEncounter) then
@@ -292,8 +294,14 @@ function Api.GetPlayerLootRolls()
                   -- Transmog=2, Greed=3, NoRoll=4, Pass=5.
                   if (info.state == 0 or info.state == 1) then rollType = types.Need
                   elseif (info.state == 3) then rollType = types.Greed end
+                  local won
+                  -- A current leader is provisional. Only a winner or an
+                  -- all-passed result establishes a loss.
+                  if (IsReadable(drop.winner, "table") and IsReadable(drop.winner.isSelf, "boolean")) then won = drop.winner.isSelf
+                  elseif (IsReadable(info.isWinner, "boolean") and info.isWinner) then won = true
+                  elseif (IsReadable(drop.allPassed, "boolean") and drop.allPassed) then won = false end
                   Add("encounter:" .. encounter.encounterID .. ":" .. encounter.startTime .. ":" .. drop.lootListKey,
-                    drop.itemHyperlink, info.roll, rollType)
+                    drop.itemHyperlink, info.roll, rollType, won)
                 end
               end
             end
@@ -305,7 +313,7 @@ function Api.GetPlayerLootRolls()
     local success, count = pcall(history.GetNumItems)
     if (not success or not IsReadable(count, "number")) then return results end
     for index = 1, count do
-      local ok, rollId, link, players = pcall(history.GetItem, index)
+      local ok, rollId, link, players, isDone = pcall(history.GetItem, index)
       if (ok and IsReadable(rollId, "number") and IsReadable(players, "number")) then
         for playerIndex = 1, players do
           local found, name, class, choice, roll, isWinner, isSelf = pcall(history.GetPlayerInfo, index, playerIndex)
@@ -313,7 +321,9 @@ function Api.GetPlayerLootRolls()
             local rollType
             if (choice == 1) then rollType = types.Need
             elseif (choice == 2) then rollType = types.Greed end
-            Add("roll:" .. rollId, link, roll, rollType)
+            local won
+            if (IsReadable(isDone, "boolean") and isDone and IsReadable(isWinner, "boolean")) then won = isWinner end
+            Add("roll:" .. rollId, link, roll, rollType, won)
           end
         end
       end
