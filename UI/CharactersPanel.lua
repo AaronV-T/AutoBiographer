@@ -183,6 +183,16 @@ function panel:Initialize()
     self.Captions[name] = caption
     self.Values[name] = value
   end
+  local playedTooltip = CreateFrame("Frame", nil, content)
+  playedTooltip:SetAllPoints(self.Values.Played)
+  playedTooltip:EnableMouse(true)
+  playedTooltip:SetScript("OnEnter", function(frame)
+    GameTooltip:SetOwner(frame, "ANCHOR_RIGHT")
+    GameTooltip:SetText("Lifetime time played")
+    GameTooltip:AddLine(AutoBiographer_StatDescriptions.TimeLifetime, 1, 1, 1, true)
+    GameTooltip:Show()
+  end)
+  playedTooltip:SetScript("OnLeave", function() GameTooltip:Hide() end)
   self.ProfessionLabel = Label(content, "GameFontDisableSmall")
   self.ProfessionLabel:SetText("Professions")
   self.Professions = Label(content)

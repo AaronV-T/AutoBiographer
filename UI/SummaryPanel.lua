@@ -3,6 +3,7 @@ local EM = AutoBiographer_EventManager
 local HF = HelperFunctions
 local Api = AutoBiographer_Api
 local Enum = AutoBiographerEnum
+local descriptions = AutoBiographer_StatDescriptions
 
 -- Each row references an aggregated value, not a second copy of the statistics.
 local dashboardTabs = {
@@ -15,13 +16,13 @@ local dashboardTabs = {
       { "HealingDealt", "Healing dealt", "breakdown", "HealingDealt" },
       { "HealingTaken", "Healing taken", "breakdown" },
     } },
-    { Title = "Kills", Column = 2, Details = "Kills", Rows = {
+    { Title = "Kills", Column = 2, Details = "Kills", Coverage = "Kills", Rows = {
       { "KillingBlows", "Killing blows" },
       { "KillAssists", "Kill assists" },
       { "GroupKills", "Group kills without damage" },
-      { "Kills", "Total", IsTotal = true },
+      { "Kills", "Total", IsTotal = true, Coverage = "TaggedKills" },
     } },
-    { Title = "Deaths", Column = 2, Details = "Deaths", Rows = {
+    { Title = "Deaths", Column = 2, Details = "Deaths", Coverage = "Deaths", Rows = {
       { "DeathToCreature", "Creatures" },
       { "DeathToDrowning", "Drowning" },
       { "DeathToEnvironment", "Other environment" },
@@ -32,7 +33,7 @@ local dashboardTabs = {
       { "DeathToUnknown", "Unknown" },
       { "Deaths", "Total", IsTotal = true },
     } },
-    { Title = "Spell casts", Column = 1, Details = "Spells", Rows = {
+    { Title = "Spell casts", Column = 1, Details = "Spells", Coverage = "Spells", Rows = {
       { "SpellsStarted", "Started" },
       { "SpellsSucceeded", "Successful" },
     } },
@@ -40,7 +41,7 @@ local dashboardTabs = {
       { "LossOfControlApplications", "Effects applied" },
       { "TimeLossOfControl", "Time affected", "time", "Time" },
     } },
-    { Title = "Battlegrounds", Column = 1, Availability = "Battlegrounds",
+    { Title = "Battlegrounds", Column = 1, Availability = "Battlegrounds", Coverage = "PvpMatches",
       Columns = { "Wins", "Losses", "Incomplete" }, Rows = {
       { "Battleground1", "Alterac Valley", "results" },
       { "Battleground3", "Arathi Basin", "results" },
@@ -48,7 +49,7 @@ local dashboardTabs = {
       { "Battleground4", "Eye of the Storm", "results", nil, "HasArenas" },
       { "Battleground2", "Warsong Gulch", "results" },
     } },
-    { Title = "Arenas", Column = 2, Availability = "Arenas",
+    { Title = "Arenas", Column = 2, Availability = "Arenas", Coverage = "PvpMatches",
       Columns = { "Wins", "Losses", "Incomplete" }, Rows = {
       { "ArenaRated2", "2v2 rated", "results" },
       { "ArenaSkirmish2", "2v2 skirmish", "results" },
@@ -60,11 +61,11 @@ local dashboardTabs = {
   } },
   { Name = "Progression", Sections = {
     { Title = "Experience", Column = 1, Rows = {
-      { "ExperienceKills", "Kills (total)" },
+      { "ExperienceKills", "Kills (total)", Coverage = "KillExperience" },
       { "ExperienceKillsBase", "Kills (base)", Indent = 12 },
       { "ExperienceRestedBonus", "Rested bonus", Indent = 12 },
-      { "ExperienceGroupBonus", "Group bonus", Indent = 12 },
-      { "ExperienceRaidPenalty", "Raid penalty", Indent = 12 },
+      { "ExperienceGroupBonus", "Group bonus", Indent = 12, Coverage = "KillExperience" },
+      { "ExperienceRaidPenalty", "Raid penalty", Indent = 12, Coverage = "KillExperience" },
       { "ExperienceQuest", "Quests" },
       { "ExperienceDiscovery", "Discovery" },
     } },
@@ -87,7 +88,7 @@ local dashboardTabs = {
     } },
   } },
   { Name = "Economy", Sections = {
-    { Title = "Items acquired", Column = 1, Details = "Items", Rows = {
+    { Title = "Items acquired", Column = 1, Details = "Items", Coverage = "Items", Rows = {
       { "ItemsAuctionHouse", "Auction house" },
       { "ItemsCreate", "Created" },
       { "ItemsFishing", "Fishing" },
@@ -112,22 +113,22 @@ local dashboardTabs = {
     } },
   } },
   { Name = "Social", Sections = {
-    { Title = "Buffs outside your group", Column = 1, Details = "OtherPlayers", Rows = {
+    { Title = "Buffs outside your group", Column = 1, Details = "OtherPlayers", Coverage = "Buffs", Rows = {
       { "BuffsOutsideGroup", "Buffs given" },
-      { "PlayersBuffedOutsideGroup", "Unique players buffed" },
+      { "PlayersBuffedOutsideGroup", "Unique players buffed", Coverage = "BuffsOutsideGroup" },
     } },
-    { Title = "Buffs within your group", Column = 1, Details = "OtherPlayers", Rows = {
+    { Title = "Buffs within your group", Column = 1, Details = "OtherPlayers", Coverage = "Buffs", Rows = {
       { "BuffsInGroup", "Buffs given" },
       { "PlayersBuffedInGroup", "Unique players buffed" },
     } },
-    { Title = "Duels", Column = 1, Details = "OtherPlayers", Rows = {
+    { Title = "Duels", Column = 1, Details = "OtherPlayers", Coverage = "Duels", Rows = {
       { "DuelsWon", "Won" },
       { "DuelsLost", "Lost" },
     } },
     { Title = "Grouping", Column = 1, Details = "OtherPlayers", Rows = {
       { "TimeGrouped", "Time grouped", "time" },
     } },
-    { Title = "Messages sent", Column = 2, Rows = {
+    { Title = "Messages sent", Column = 2, Coverage = "Messages", Rows = {
       { "MessagesBattleNetWhisper", "Battle.net private message" },
       { "MessagesBattleground", "Battleground" },
       { "MessagesCommunity", "Community" },
@@ -152,7 +153,7 @@ local dashboardTabs = {
     } },
   } },
   { Name = "Travel", Sections = {
-    { Title = "Distance travelled (recorded)", Column = 0, Rows = {
+    { Title = "Distance travelled (recorded)", Column = 0, Coverage = "Distance", Rows = {
       { "DistanceOnFoot", "On foot", "distance" },
       { "DistanceMounted", "Mounted", "distance" },
       { "DistanceSwimming", "Swimming", "distance" },
@@ -183,10 +184,10 @@ local dashboardTabs = {
       { "TimeOnTaxi", "Flights", "time" },
       { "TimeGamepadUI", "Gamepad UI enabled", "time" },
     } },
-    { Title = "Class activity", Column = 1, ClassStates = true, Rows = {} },
-    { Title = "Aura time", Column = 2, Class = "PALADIN", Dynamic = "SpellTime", Rows = {} },
-    { Title = "Pet family time", Column = 2, Class = "HUNTER", Dynamic = "CompanionTime", Rows = {} },
-    { Title = "Demon time", Column = 2, Class = "WARLOCK", Dynamic = "CompanionTime", Rows = {} },
+    { Title = "Class activity", Column = 1, ClassStates = true, Coverage = "ClassActivity", Rows = {} },
+    { Title = "Aura time", Column = 2, Class = "PALADIN", Dynamic = "SpellTime", Coverage = "AuraTime", Rows = {} },
+    { Title = "Pet family time", Column = 2, Class = "HUNTER", Dynamic = "CompanionTime", Coverage = "CompanionTime", Rows = {} },
+    { Title = "Demon time", Column = 2, Class = "WARLOCK", Dynamic = "CompanionTime", Coverage = "CompanionTime", Rows = {} },
   } },
 }
 
@@ -232,6 +233,13 @@ local function CreateDashboardRow(window, section, rowDefinition)
     for i, value in ipairs(self.Values) do
       GameTooltip:AddDoubleLine(definition.Columns and definition.Columns[i] or "Recorded",
         self.FullValues and self.FullValues[i] or value:GetText(), 1, 0.82, 0, 1, 1, 1)
+    end
+    local coverage = descriptions[rowDefinition.Coverage or rowDefinition[1]]
+    if (rowDefinition[3] == "distance") then coverage = descriptions.DistanceType end
+    local sectionCoverage = descriptions[definition.Coverage]
+    if (coverage) then GameTooltip:AddLine(coverage, 0.85, 0.85, 0.85, true) end
+    if (sectionCoverage and sectionCoverage ~= coverage) then
+      GameTooltip:AddLine(sectionCoverage, 0.85, 0.85, 0.85, true)
     end
     if (rowDefinition[4]) then GameTooltip:AddLine("Click to view details", 0.6, 0.6, 0.6) end
     GameTooltip:Show()
@@ -623,10 +631,10 @@ function AutoBiographer_SummaryPanel:Update()
     end
   end
   if (self.ActiveTab == "Overview") then AutoBiographer_Overview:Update(self) end
-  self.Footer:SetText(self.ActiveTab == "Overview" and ("Your recorded story | " .. self.DropdownText .. " | Click a highlight to explore") or
+  self.Footer:SetText(self.ActiveTab == "Overview" and ("Recorded statistics | " .. self.DropdownText .. " | Hover a card for tracking details") or
     self.ActiveTab == "Travel" and ("Horizontal distance in " .. select(2, HF.GetDistanceUnit()) .. "; areas without readable coordinates are not recorded.") or
     self.ActiveTab == "Time" and "Time categories overlap; they do not add up to total play time." or
-    ("Recorded statistics | " .. self.DropdownText))
+    ("Recorded statistics | " .. self.DropdownText .. " | Hover a stat for tracking details"))
   if (level and level.TimePlayedThisLevel) then
     self.Footer:SetText(self.Footer:GetText() .. " | Time at level " .. minLevel .. ": " .. HF.SecondsToTimeString(level.TimePlayedThisLevel, true))
   end

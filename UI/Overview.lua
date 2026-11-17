@@ -6,6 +6,16 @@ local Controller = AutoBiographer_Controller
 local Api = AutoBiographer_Api
 local Enum = AutoBiographerEnum
 local HF = HelperFunctions
+local descriptions = AutoBiographer_StatDescriptions
+local forever = Api.IsWoWForever()
+local highlightCoverage = {
+  Time = "TimeByArea",
+  OtherPlayers = "TimeGroupedWithPlayer",
+  Social = "Messages",
+}
+local classSpotlightCoverage = {
+  HUNTER = "CompanionTime", WARLOCK = "CompanionTime", PALADIN = "AuraTime",
+}
 local fallbackIcon = "Interface\\Icons\\inv_misc_note_05"
 local visibleEquipmentSlots = { 1, 3, 4, 5, 6, 7, 8, 9, 10, 15, 16, 17, 18, 19 }
 local messageNames = {
@@ -119,7 +129,8 @@ function Overview:BuildHighlights(window)
         entry.Value = (format or Number)(entry.Amount)
       end
       highlights[#highlights + 1] = { Title = title, Name = entries[1].Name, Description = entries[1].Description,
-        Entries = entries, Caption = caption, View = view, Icon = icon }
+        Entries = entries, Caption = caption, View = view, Icon = icon,
+        Coverage = highlightCoverage[view] or view }
     end
   end
   Highlight("Your signature moves", casts, function(n) return Number(n) .. " successful casts, across all ranks" end,
@@ -176,6 +187,7 @@ function Overview:BuildHighlights(window)
   end
   local spotlight = name and { Title = title, Name = name, View = view,
     SummaryTab = (class == "PALADIN" or class == "DRUID") and timeValue and "Time" or nil,
+    Coverage = timeValue and (classSpotlightCoverage[class] or "ClassActivity") or view,
     Description = timeValue and (HF.SecondsToTimeString(amount, true) .. " recorded") or
       view == "Spells" and (Number(amount) .. " successful casts") or
       (Number(amount) .. " effective " .. (view == "HealingDealt" and "healing" or "damage")) }
@@ -265,6 +277,8 @@ local function Card(parent, color)
       GameTooltip:AddLine(self.Data.Name or "", 1, 1, 1, true)
       GameTooltip:AddLine(self.Data.Description or "", 0.8, 0.8, 0.8, true)
     end
+    local coverage = descriptions[self.Data.Coverage]
+    if (coverage) then GameTooltip:AddLine(coverage, 0.85, 0.85, 0.85, true) end
     GameTooltip:AddLine("Click to explore", 0.6, 0.6, 0.6)
     GameTooltip:Show()
   end)
@@ -313,18 +327,18 @@ function Overview:Initialize(window)
   end)
   root.Headlines, root.Highlights, root.JourneyRows = {}, {}, {}
   local metrics = {
-    { "Kills", "Foes defeated", "Tagged kills, including assists and group kills", "Kills", "Interface\\Icons\\ability_dualwield" },
-    { "DistanceTotal", "Distance travelled", "Across all recorded travel types", "Travel", "Interface\\Icons\\inv_boots_08" },
-    { "QuestsUnique", "Adventures completed", "Unique quests completed", "Progression", "Interface\\Icons\\inv_misc_book_09" },
-    { "DamageDealt", "Damage dealt", "Total recorded damage, including overdamage", "DamageDealt", "Interface\\Icons\\spell_fire_flamebolt" },
-    { "HealingDealt", "Healing dealt", "Total recorded healing, including overhealing", "HealingDealt", "Interface\\Icons\\spell_holy_flashheal" },
-    { "Deaths", "Deaths", "Every recorded end of an adventure", "Combat", "Interface\\Icons\\ability_backstab" },
-    { "MoneyTotal", "Money gained", "Total earned, not your current balance", "Economy", "Interface\\Icons\\inv_misc_coin_01", "money" },
-    { "Camped", "Times camped", "Benefits earned around a campfire", "Progression", "Interface\\Icons\\spell_fire_fire" },
-    { "Jumps", "Jumps", "A little extra spring in your step", "Progression", "Interface\\Icons\\ability_rogue_sprint" },
-    { "PlayersBuffedTotal", "Players buffed", "Unique players, inside and outside your group", "Social", "Interface\\Icons\\spell_holy_prayerofhealing" },
-    { "BuffsTotal", "Buffs given", "Buffs given to other players", "Social", "Interface\\Icons\\spell_holy_magicalsentry" },
-    { "MessagesTotal", "Messages sent", "Across all recorded chat types", "Social", "Interface\\Icons\\inv_misc_note_01" },
+    { "Kills", "Foes defeated", "Tagged kills, including assists", "Kills", "Interface\\Icons\\ability_dualwield" },
+    { "DistanceTotal", "Distance travelled", "Where positions are available", "Travel", "Interface\\Icons\\inv_boots_08", Coverage = "Distance" },
+    { "QuestsUnique", "Adventures completed", "Unique recorded quest turn-ins", "Progression", "Interface\\Icons\\inv_misc_book_09" },
+    { "DamageDealt", "Damage dealt", forever and "Damage from combat sessions" or "Includes recorded overdamage", "DamageDealt", "Interface\\Icons\\spell_fire_flamebolt" },
+    { "HealingDealt", "Healing dealt", forever and "Healing from combat sessions" or "Includes recorded overhealing", "HealingDealt", "Interface\\Icons\\spell_holy_flashheal" },
+    { "Deaths", "Deaths", "Includes unknown causes", "Combat", "Interface\\Icons\\ability_backstab" },
+    { "MoneyTotal", "Money gained", "All recorded wallet increases", "Economy", "Interface\\Icons\\inv_misc_coin_01", "money" },
+    { "Camped", "Times camped", "Completed campfire rests", "Progression", "Interface\\Icons\\spell_fire_fire" },
+    { "Jumps", "Jumps", "Estimated from jump input", "Progression", "Interface\\Icons\\ability_rogue_sprint" },
+    { "PlayersBuffedTotal", "Players buffed", "Unique players you buffed", "Social", "Interface\\Icons\\spell_holy_prayerofhealing", Coverage = "Buffs" },
+    { "BuffsTotal", "Buffs given", "Buffs the game lets us detect", "Social", "Interface\\Icons\\spell_holy_magicalsentry", Coverage = "Buffs" },
+    { "MessagesTotal", "Messages sent", "Supported chat types", "Social", "Interface\\Icons\\inv_misc_note_01", Coverage = "Messages" },
   }
   for _, metric in ipairs(metrics) do
     local card = Card(root, color)
@@ -483,7 +497,7 @@ function Overview:Update(window)
   local className = UnitClass and UnitClass("player")
   root.Identity:SetText("Level " .. Controller:GetCurrentLevelNum() .. " " ..
     (Readable(race) and race and (race .. " ") or "") .. (Readable(className) and className or window.PlayerClass or "Adventurer"))
-  root.PlayTime:SetText(HF.SecondsToTimeString(values.TimeLoggedIn or 0, true) .. " of recorded adventures")
+  root.PlayTime:SetText(HF.SecondsToTimeString(values.TimeLoggedIn or 0, true) .. " of recorded play time")
   self:RefreshModel(root)
   root.HighlightData, root.Spotlight.Data = self:BuildHighlights(window)
   for _, card in ipairs(root.Headlines) do
@@ -491,7 +505,7 @@ function Overview:Update(window)
     local value = metric[6] == "money" and Api.FormatMoney(values[metric[1]] or 0) or
       metric[1] == "DistanceTotal" and HF.FormatDistance(values.DistanceTotal) or Number(values[metric[1]])
     card.Value:SetText(value)
-    card.Data = { Title = metric[2], Name = value, Description = metric[3] }
+    card.Data = { Title = metric[2], Name = value, Description = metric[3], Coverage = metric.Coverage or metric[1] }
   end
   for index, card in ipairs(root.Highlights) do
     card.Data = root.HighlightData[index]

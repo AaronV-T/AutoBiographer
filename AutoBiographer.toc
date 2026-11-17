@@ -54,6 +54,7 @@ Data/NpcDatabase_Vanilla.lua
 
 UI/ConfirmWindow.lua
 UI/MainWindow.lua
+UI/StatDescriptions.lua
 UI/StatisticsPanel.lua
 UI/NotesPanel.lua
 UI/CharactersPanel.lua

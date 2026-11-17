@@ -3,6 +3,8 @@ local EM = AutoBiographer_EventManager
 local HF = HelperFunctions
 local Api = AutoBiographer_Api
 local Enum = AutoBiographerEnum
+local descriptions = AutoBiographer_StatDescriptions
+local Mode = Enum.StatisticsDisplayMode
 
 local rowHeight = 26
 local views = {
@@ -29,56 +31,89 @@ local function IsViewAvailable(mode)
   return mode ~= Enum.StatisticsDisplayMode.FeatureUsage or AutoBiographer_Settings.Options.EnableDebugLogging
 end
 
+local viewDescriptions = {
+  [Mode.DamageDealt] = descriptions.DamageDealt,
+  [Mode.DamageDealtByRank] = descriptions.DamageDealt,
+  [Mode.DamageTakenBySpell] = descriptions.DamageTaken,
+  [Mode.DamageTakenByUnit] = descriptions.DamageTaken,
+  [Mode.Deaths] = descriptions.DeathsByUnit,
+  [Mode.HealingDealt] = descriptions.HealingDealt,
+  [Mode.HealingDealtByRank] = descriptions.HealingDealt,
+  [Mode.Items] = descriptions.Items,
+  [Mode.ItemRolls] = descriptions.ItemRolls,
+  [Mode.Kills] = descriptions.Kills,
+  [Mode.Levels] = descriptions.TimeLoggedIn,
+  [Mode.OtherPlayers] = "Only interactions AutoBiographer could attribute to another player appear here. Hover a column for its tracking rules.",
+  [Mode.RandomRolls] = descriptions.RandomRolls,
+  [Mode.Spells] = descriptions.Spells,
+  [Mode.SpellsByRank] = descriptions.Spells,
+  [Mode.Time] = descriptions.TimeByArea,
+  [Mode.UiUsage] = descriptions.UiUsage,
+  [Mode.FeatureUsage] = descriptions.FeatureUsage,
+}
+
 local headerDescriptions = {
   ["Times Opened"] = "How many times this window or feature became visible during the selected levels.",
   ["Time Open"] = "Time visible, including AFK time. Overlapping windows and parent/sub-item totals should not be added together.",
-  Roll = "Your rolled number. Random Rolls only includes rolls with a range of exactly 1-100.",
+  Roll = "Your rolled number.",
   ["Times Rolled"] = "How many times your character rolled this number in the selected level range.",
   ["Roll Type"] = "Whether you rolled Need or Greed for the item. Passes, disenchant and transmog rolls are not included.",
   ["Rolled At"] = "When AutoBiographer observed your item-roll result.",
   Result = "Whether you won the item roll. Unknown means the outcome is pending, unavailable, or was not recorded by an older addon version.",
-  AH = "Items acquired from the auction house.",
-  COD = "Items acquired through cash-on-delivery mail.",
-  Create = "Items created by crafting.",
-  Fishing = "Items collected from fishing. In the Time view, time spent channeling Fishing.",
-  Loot = "Items looted.",
-  Mail = "Items received through ordinary mail.",
-  Other = "Items acquired through other tracked methods.",
-  Trade = "Items received through player trades.",
-  Vendor = "Items purchased from vendors.",
-  ["Tagged KB"] = "Killing blows against units tagged for you or your group.",
-  ["Tagged KB+A"] = "Total tagged kills, including killing blows, assists, and group kills.",
+  AH = descriptions.ItemsAuctionHouse,
+  COD = descriptions.ItemsMailCod,
+  Create = descriptions.ItemsCreate,
+  Fishing = descriptions.ItemsFishing,
+  Loot = descriptions.ItemsLoot,
+  Mail = descriptions.ItemsMail,
+  Other = descriptions.ItemsOther,
+  Trade = descriptions.ItemsTrade,
+  Vendor = descriptions.ItemsMerchant,
+  ["Tagged KB"] = descriptions.KillingBlows,
+  ["Tagged KB+A"] = descriptions.TaggedKills .. " " .. descriptions.KillAssists,
   ["Untagged KB"] = "Killing blows against units not tagged for you or your group.",
   ["Untagged KB+A"] = "Total untagged kills, including killing blows, assists, and group kills.",
-  ["Buffs (Outside)"] = "Qualifying buffs given to this player while they were outside your group.",
-  ["Buffs (In Group)"] = "Qualifying buffs given to this player while they were in your group.",
-  ["Duels (Win)"] = "Your duels won against this player.",
-  ["Duels (Lose)"] = "Your duels lost to this player.",
-  ["Whispers Sent"] = "In-game whispers you sent to this player. Message contents are not saved.",
-  ["Whispers Received"] = "In-game whispers you received from this player. Message contents are not saved.",
-  AFK = "Recorded time spent away from keyboard.",
-  Casting = "Recorded time spent casting.",
-  Dead = "Recorded time spent dead or as a ghost.",
-  Combat = "Recorded time spent in combat.",
-  ["Loss of Control"] = "Time affected by at least one loss-of-control effect. Overlapping effects count once; types cannot be distinguished when the game hides them.",
+  ["Buffs (Outside)"] = descriptions.Buffs .. (descriptions.BuffsOutsideGroup and (" " .. descriptions.BuffsOutsideGroup) or ""),
+  ["Buffs (In Group)"] = descriptions.Buffs,
+  ["Duels (Win)"] = descriptions.Duels,
+  ["Duels (Lose)"] = descriptions.Duels,
+  ["Time Grouped"] = descriptions.TimeGroupedWithPlayer,
+  ["Whispers Sent"] = descriptions.Whispers,
+  ["Whispers Received"] = descriptions.Whispers,
+  AFK = descriptions.TimeAfk,
+  Casting = descriptions.TimeCasting,
+  Dead = descriptions.TimeDeadOrGhost,
+  Combat = descriptions.TimeInCombat,
+  ["Loss of Control"] = descriptions.TimeLossOfControl,
   Total = "Total recorded time. Activity columns overlap and should not be added together.",
-  Taxi = "Recorded time spent on flight paths.",
-  Grouped = "Recorded time spent in a party or raid.",
-  Gamepad = "Recorded time with the Gamepad UI enabled.",
+  Taxi = descriptions.TimeOnTaxi,
+  Grouped = descriptions.TimeGrouped,
+  Gamepad = descriptions.TimeGamepadUI,
+  ["Started Casting"] = descriptions.SpellsStarted,
+  ["Successfully Cast"] = descriptions.SpellsSucceeded,
   ["Over Damage"] = "Tracked damage beyond the target's remaining health. Unavailable overdamage is not estimated.",
   ["Over Healing"] = "Tracked healing beyond missing health. Unavailable overhealing is not estimated.",
   Rank = "Spell rank. A dash means no rank was recorded.",
   Level = "Statistics recorded while at this level. * indicates a potentially partial recording; + indicates the current level, still in progress.",
-  ["Time Played"] = "Time recorded by AutoBiographer at this level, including AFK time. Time played while the addon was disabled is not included.",
-  ["XP Gained"] = "Recorded kill, quest, and exploration XP. Kill XP already includes bonuses. Hover a row for the XP breakdown.",
+  ["Time Played"] = descriptions.TimeLoggedIn,
+  ["XP Gained"] = descriptions.ExperienceTotal .. " Kill XP already includes bonuses. Hover a row for the breakdown.",
   ["XP/hour"] = "Recorded XP divided by recorded time played, including AFK time. The total is a combined rate, not the sum of individual rates.",
-  ["Money Gained"] = "All recorded increases in your money, including trade and mail receipts.",
+  ["Money Gained"] = descriptions.MoneyTotal,
   ["Money Lost"] = "All recorded decreases in your money, including spending and money given away through trade or mail.",
   ["Money Net"] = "Money gained minus money lost at this level, not the character's wallet balance.",
-  Kills = "Total tagged kills, including killing blows, assists, and group kills.",
-  Quests = "Quest completions recorded at this level, including repeated quests.",
+  Kills = descriptions.TaggedKills .. " " .. descriptions.Kills,
+  Quests = descriptions.Quests,
   Deaths = "Recorded deaths in the selected level range. Deaths by Unit counts only deaths attributed to that unit.",
 }
+
+local function AddTrackingDetails(mode, label)
+  local description = label == "Fishing" and mode == Mode.Time and descriptions.TimeFishing or headerDescriptions[label]
+  local coverage = viewDescriptions[mode]
+  if (description) then GameTooltip:AddLine(description, 1, 1, 1, true) end
+  if (coverage and coverage ~= description and (mode ~= Mode.OtherPlayers or not description)) then
+    GameTooltip:AddLine(coverage, 0.85, 0.85, 0.85, true)
+  end
+end
 
 local function CreateButton(parent, text, width, onClick)
   local button = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
@@ -124,12 +159,10 @@ local function FormatValue(window, column, value, row)
   return tostring(value)
 end
 
-local function ShowHeaderTooltip(header)
+local function ShowHeaderTooltip(header, mode)
   GameTooltip:SetOwner(header, "ANCHOR_RIGHT")
   GameTooltip:SetText(header.Label, 1, 0.82, 0)
-  if (headerDescriptions[header.Label]) then
-    GameTooltip:AddLine(headerDescriptions[header.Label], 1, 1, 1, true)
-  end
+  AddTrackingDetails(mode, header.Label)
   GameTooltip:AddLine("Click to sort; click again to reverse.", 0.7, 0.7, 0.7)
   GameTooltip:Show()
 end
@@ -647,6 +680,7 @@ function AutoBiographer_StatisticsWindow:Initialize()
     elseif (self.StatisticsDisplayMode == Enum.StatisticsDisplayMode.Levels) then
       GameTooltip:AddLine(headerDescriptions["XP/hour"], 1, 1, 1, true)
     end
+    AddTrackingDetails(self.StatisticsDisplayMode)
     GameTooltip:Show()
   end)
   self.TotalsPanel:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -733,7 +767,7 @@ function AutoBiographer_StatisticsWindow:RenderStatisticsTable()
       else state.SortColumn = i; state.SortDirection = (i == 1 or label == "Unit Name") and "ASC" or "DESC" end
       self:UpdateFilteredRows(true)
     end)
-    header:SetScript("OnEnter", ShowHeaderTooltip)
+    header:SetScript("OnEnter", function(button) ShowHeaderTooltip(button, self.StatisticsDisplayMode) end)
     header:SetScript("OnLeave", function() GameTooltip:Hide() end)
     header:Show()
 
@@ -762,10 +796,14 @@ function AutoBiographer_StatisticsWindow:RenderStatisticsTable()
   state.Scroll = scroll
   self.ScrollFrame.Scrollbar:SetShown(maximum > 0)
   self.EmptyMessage:SetShown(#self.FilteredRows == 0)
-  self.EmptyMessage:SetText(#tableData.Rows == 0 and "No statistics recorded for this view and level range.\nTry All levels or another statistics type." or "No statistics match your search.\nTry another name or clear the filters.")
+  local coverage = viewDescriptions[self.StatisticsDisplayMode]
+  self.EmptyMessage:SetText(#tableData.Rows == 0 and ("No statistics recorded for this view and level range.\n" ..
+    (coverage or "Try All levels or another statistics type.")) or "No statistics match your search.\nTry another name or clear the filters.")
   self.Footer:SetText(HF.CommaValue(#self.FilteredRows) .. " of " .. HF.CommaValue(#tableData.Rows) .. " rows")
   if (self.StatisticsDisplayMode == Enum.StatisticsDisplayMode.Levels) then
     self.Footer:SetText(self.Footer:GetText() .. "  |  * Partial recording  + In progress")
+  else
+    self.Footer:SetText(self.Footer:GetText() .. "  |  Hover a column for tracking details")
   end
   self:RenderVisibleRows()
 end
@@ -907,8 +945,9 @@ function AutoBiographer_StatisticsWindow:ShowRowTooltip(owner, row, column)
     end
     GameTooltip:AddDoubleLine("AFK time", HF.SecondsToTimeString(statistics.AfkTime, true), 0.8, 0.8, 0.8, 1, 1, 1)
     GameTooltip:AddDoubleLine("Grouped time", HF.SecondsToTimeString(statistics.GroupedTime, true), 0.8, 0.8, 0.8, 1, 1, 1)
-    GameTooltip:AddDoubleLine("Distance travelled", HF.FormatDistance(statistics.DistanceTravelled), 0.8, 0.8, 0.8, 1, 1, 1)
+    GameTooltip:AddDoubleLine("Recorded distance", HF.FormatDistance(statistics.DistanceTravelled), 0.8, 0.8, 0.8, 1, 1, 1)
   end
+  AddTrackingDetails(self.StatisticsDisplayMode, self.CurrentTableData.HeaderValues[column])
   GameTooltip:Show()
 end
 
