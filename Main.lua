@@ -78,6 +78,7 @@ local channelMessageTypes = {
   [42] = messageTypes.TradeServices,
 }
 local damageMeterSessionRetentionCount = 5
+local saveReminderInterval = 60 * 60
 
 -- Slash Commands
 
@@ -278,6 +279,7 @@ function EM.EventHandlers.ADDON_LOADED(self, addonName, ...)
         ShowFriendlyPlayerToolTips = true,
         ShowKillCountOnUnitToolTips = true,
         ShowMinimapButton = true,
+        ShowSaveReminders = true,
         ShowWorldMapEventButton = true,
         ShowTimePlayedOnLevelUp = true,
         TakeScreenshotOnAchievementEarned = false,
@@ -403,7 +405,7 @@ function EM.EventHandlers.ADDON_LOADED(self, addonName, ...)
   end
 
   C_Timer.After(1, function()
-    EM:RequestTimePlayedInterval()
+    EM:RunPeriodicChecks()
   end)
 end
 
@@ -1086,6 +1088,11 @@ end
 
 function EM.EventHandlers.PLAYER_ENTERING_WORLD(self, isLogin, isReload)
   self.PlayerEnteringWorldHasFired = true
+  self.PlayerIsInWorld = true
+  if (isLogin or isReload or not self.NextSaveReminderAt) then
+    self.NextSaveReminderAt = GetTime() + saveReminderInterval
+  end
+  self:CheckSaveReminder()
   AutoBiographer_CampfireSharing:OnEnteringWorld()
   if (isLogin and not Api.IsWoWForever()) then
     local showAnnouncement = not self.PersistentPlayerInfo.ForeverBetaAnnouncementShownLastLogin
@@ -1168,6 +1175,7 @@ function EM.EventHandlers.PLAYER_REGEN_DISABLED(self)
 end
 
 function EM.EventHandlers.PLAYER_REGEN_ENABLED(self)
+  self:CheckSaveReminder()
   AutoBiographer_Milestones:ResumeSharing()
   AutoBiographer_CampfireSharing:Resume()
   self:ScheduleDamageMeterCombatFinalization(self.CurrentDamageMeterSessionId)
@@ -1188,6 +1196,7 @@ function EM.EventHandlers.PLAYER_INTERACTION_MANAGER_FRAME_HIDE(self, type)
 end
 
 function EM.EventHandlers.PLAYER_LEAVING_WORLD(self)
+  self.PlayerIsInWorld = false
   AutoBiographer_BuffTracking:Reset()
   AutoBiographer_UiActivity:Stop()
   AutoBiographer_FeatureActivity:Stop()
@@ -1816,9 +1825,9 @@ Api.RegisterTooltipHandler("OnTooltipSetUnit", "Unit", function(self)
 	if (AutoBiographer_Settings.Options["ShowKillCountOnUnitToolTips"] and canAttack) then
     local killStatistics = Controller:GetAggregatedKillStatisticsByCatalogUnitId(catalogUnitId, 1, 9999)
     if (isPlayer) then
-      self:AddLine("Recorded killing blows: " .. tostring(KillStatistics.GetSum(killStatistics, { AutoBiographerEnum.KillTrackingType.TaggedKillingBlow, AutoBiographerEnum.KillTrackingType.UntaggedKillingBlow })))
+      self:AddLine("Killed " .. tostring(KillStatistics.GetSum(killStatistics, { AutoBiographerEnum.KillTrackingType.TaggedKillingBlow, AutoBiographerEnum.KillTrackingType.UntaggedKillingBlow })) .. " times.")
     else
-      self:AddLine("Recorded tagged kills: " .. tostring(KillStatistics.GetSum(killStatistics, { AutoBiographerEnum.KillTrackingType.TaggedAssist, AutoBiographerEnum.KillTrackingType.TaggedGroupAssistOrKillingBlow, AutoBiographerEnum.KillTrackingType.TaggedKillingBlow })))
+      self:AddLine("Killed " .. tostring(KillStatistics.GetSum(killStatistics, { AutoBiographerEnum.KillTrackingType.TaggedAssist, AutoBiographerEnum.KillTrackingType.TaggedGroupAssistOrKillingBlow, AutoBiographerEnum.KillTrackingType.TaggedKillingBlow })) .. " times.")
     end
   end
 
@@ -1835,7 +1844,7 @@ Api.RegisterTooltipHandler("OnTooltipSetUnit", "Unit", function(self)
     local buffsGivenNotGrouped = OtherPlayerStatistics.GetSum(otherPlayerStatistics, { AutoBiographerEnum.OtherPlayerTrackingType.BuffsGivenToPlayerNotGrouped })
     local buffsGivenWhileGrouped = OtherPlayerStatistics.GetSum(otherPlayerStatistics, { AutoBiographerEnum.OtherPlayerTrackingType.BuffsGivenToPlayerWhileGrouped })
     if (buffsGivenNotGrouped > 0 or buffsGivenWhileGrouped > 0) then
-      tooltipString = tooltipString .. "Qualifying buffs given (outside/in group): " .. tostring(buffsGivenNotGrouped) .. "/" .. tostring(buffsGivenWhileGrouped) .. ". "
+      tooltipString = tooltipString .. "Buffs Given: " .. tostring(buffsGivenNotGrouped + buffsGivenWhileGrouped) .. ". "
     end
 
     local timeGrouped = OtherPlayerStatistics.GetSum(otherPlayerStatistics, { AutoBiographerEnum.OtherPlayerTrackingType.TimeSpentGroupedWithPlayer })
@@ -2003,13 +2012,28 @@ function EM:RequestTimePlayed(showMessage)
   RequestTimePlayed()
 end
 
-function EM:RequestTimePlayedInterval()
+function EM:CheckSaveReminder()
+  if (not self.PlayerIsInWorld or not self.NextSaveReminderAt or AutoBiographer_Settings.Options.ShowSaveReminders == false) then return end
+
+  local now = GetTime()
+  if (now < self.NextSaveReminderAt or InCombatLockdown()) then return end
+
+  self.NextSaveReminderAt = now + saveReminderInterval
+  local action = "Run /reload when convenient to save your progress."
+  if (AutoBiographer_Settings.Options.ShowMinimapButton ~= false) then
+    action = "Ctrl+right-click the AutoBiographer minimap icon to save and reload, or type /reload."
+  end
+  print("|cffffd700[AutoBiographer]|r Your recent progress could be lost if WoW crashes. " .. action)
+end
+
+function EM:RunPeriodicChecks()
+  self:CheckSaveReminder()
   if (not self.TimePlayedMessageLastTimestamp or GetTime() - self.TimePlayedMessageLastTimestamp >= 30) then
     EM:RequestTimePlayed(false)
   end
 
   C_Timer.After(60, function()
-    EM:RequestTimePlayedInterval()
+    EM:RunPeriodicChecks()
   end)
 end
 

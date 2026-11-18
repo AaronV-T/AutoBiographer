@@ -1,7 +1,7 @@
 <Ui xmlns="http://www.blizzard.com/wow/ui/"
  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
  xsi:schemaLocation="http://www.blizzard.com/wow/ui/ ..\FrameXML\UI.xsd">
-  <Button name="AutoBiographer_MinimapButton" parent="Minimap" enableMouse="true" movable="true" hidden="false" frameStrata="MEDIUM">
+  <Button name="AutoBiographer_MinimapButton" parent="Minimap" inherits="InsecureActionButtonTemplate" enableMouse="true" movable="true" hidden="false" frameStrata="MEDIUM">
 		<Size>
 			<AbsDimension x="33" y="33"/>
 		</Size>
@@ -48,6 +48,9 @@
 			<OnLoad>
 				self:RegisterForClicks("LeftButtonUp","RightButtonUp")
 				self:RegisterForDrag("LeftButton","RightButton")
+				self:SetAttribute("useOnKeyDown", false)
+				self:SetAttribute("ctrl-type2", "macro")
+				self:SetAttribute("ctrl-macrotext2", "/reload")
         Minimap:HookScript("OnSizeChanged", function()
           if (AutoBiographer_Settings) then AutoBiographer_MinimapButton_Reposition() end
         end)
@@ -60,9 +63,7 @@
 				self:UnlockHighlight()
 				AutoBiographer_MinimapButton_DraggingFrame:Hide()
 			</OnDragStop>
-			<OnClick>
-				AutoBiographer_MinimapButton_OnClick()
-			</OnClick>
+			<PostClick function="AutoBiographer_MinimapButton_PostClick"/>
       <OnEnter>
         AutoBiographer_MinimapButton_OnEnter()
       </OnEnter>

@@ -24,8 +24,10 @@ function AutoBiographer_MinimapButton_DraggingFrame_OnUpdate()
   AutoBiographer_MinimapButton_Reposition()
 end
 
-function AutoBiographer_MinimapButton_OnClick(arg1)
-  AutoBiographer_MainWindow:Toggle()
+function AutoBiographer_MinimapButton_PostClick(self, button)
+  if (button == "LeftButton") then
+    AutoBiographer_MainWindow:Toggle()
+  end
 end
 
 function AutoBiographer_MinimapButton_OnEnter()
@@ -33,6 +35,8 @@ function AutoBiographer_MinimapButton_OnEnter()
   GameTooltip:ClearAllPoints();
   GameTooltip:SetPoint("TOPRIGHT", AutoBiographer_MinimapButton, "BOTTOMRIGHT", 0, 0)
   GameTooltip:SetText("AutoBiographer")
+  GameTooltip:AddLine("Left-click to open AutoBiographer.", 1, 1, 1)
+  GameTooltip:AddLine("Ctrl+right-click out of combat to save data and reload.", 1, 1, 1)
   GameTooltip:Show()
 end
 

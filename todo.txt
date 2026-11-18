@@ -1,5 +1,3 @@
-Indicate only-in-combat on relevant stats
-Periodic save warning, manual save button
 Tasks that trigger on level up, at next level up or at specific level
 Summary show /played vs time recorded, milestone not showing /played but time recorded.
 Does healing include shielding?
@@ -7,6 +5,7 @@ Fix auction house income reported as "Other sources"
 Localization
 Addon Discord
 Keybinds (notes panel, task panel)
+Neat graphs (dmgdealt/dmgtaken/healdeat per level, dmgdealt per type per level, )
 
 Add new dungeons and raids locations. Make snapshotting work for new raid bosses, or use dungeon clearing achievements to determine snapshots to take.
 Program to backup and sync data + 1 million features (rankings, see all your characters, share a link to your character, etc)

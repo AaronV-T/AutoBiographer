@@ -12,6 +12,7 @@ local optionGroups = {
   } },
   { Title = "Personal Messages", Controls = {
     { Name = "ShowTimePlayedOnLevelUp", Text = "Show time played upon leveling up." },
+    { Name = "ShowSaveReminders", Text = "Remind me hourly to save AutoBiographer data by reloading the UI." },
     { Name = "EnableMilestoneMessages", Text = "Show personal milestone messages (minor and major)." },
   } },
   { Title = "Sharing", Controls = {
@@ -172,6 +173,7 @@ function AutoBiographer_OptionWindow:LoadOptions()
   self.cbShowWorldMapEventButton:SetChecked(AutoBiographer_Settings.Options.ShowWorldMapEventButton ~= false)
   self.cbUseKilometers:SetChecked(AutoBiographer_Settings.Options["UseKilometers"])
   self.cbShowTimePlayedOnLevelUp:SetChecked(AutoBiographer_Settings.Options["ShowTimePlayedOnLevelUp"])
+  self.cbShowSaveReminders:SetChecked(AutoBiographer_Settings.Options.ShowSaveReminders ~= false)
   self:UpdateDependencies()
 end
 
@@ -203,6 +205,7 @@ function AutoBiographer_OptionWindow:SaveOptions()
   AutoBiographer_Settings.Options.ShowWorldMapEventButton = not not self.cbShowWorldMapEventButton:GetChecked()
   AutoBiographer_Settings.Options["UseKilometers"] = self.cbUseKilometers:GetChecked()
   AutoBiographer_Settings.Options["ShowTimePlayedOnLevelUp"] = self.cbShowTimePlayedOnLevelUp:GetChecked()
+  AutoBiographer_Settings.Options["ShowSaveReminders"] = self.cbShowSaveReminders:GetChecked()
   
   if (AutoBiographer_Settings.Options["ShowMinimapButton"] == false) then AutoBiographer_MinimapButton:Hide()
   else AutoBiographer_MinimapButton:Show() end
