@@ -60,6 +60,7 @@ local headerDescriptions = {
   ["Roll Type"] = "Whether you rolled Need or Greed for the item. Passes, disenchant and transmog rolls are not included.",
   ["Rolled At"] = "When AutoBiographer observed your item-roll result.",
   Result = "Whether you won the item roll. Unknown means the outcome is pending, unavailable, or was not recorded by an older addon version.",
+  ["Other Rollers"] = "Other players who rolled on the same item, across all roll types. Excludes you and passes. Unknown means the roll is pending, data is unavailable, or the record predates this feature.",
   AH = descriptions.ItemsAuctionHouse,
   COD = descriptions.ItemsMailCod,
   Create = descriptions.ItemsCreate,
@@ -152,6 +153,7 @@ local function FormatValue(window, column, value, row)
     if (column == 4 and row and row[2] == 0) then return "-" end
   end
   if (IsDurationColumn(window, column)) then return FormatDuration(value) end
+  if (window.CurrentTableData.HeaderValues[column] == "Other Rollers" and value == -1) then return "Unknown" end
   if (window.CurrentTableData.HeaderValues[column] == "Rank") then
     return value == 0 and "-" or tostring(value)
   end
@@ -328,16 +330,16 @@ function AutoBiographer_StatisticsWindow:GetTableData(minLevel, maxLevel)
     end
   elseif (self.StatisticsDisplayMode == AutoBiographerEnum.StatisticsDisplayMode.ItemRolls) then
     tableData = {
-      HeaderValues = { "Item Name", "Roll", "Roll Type", "Rolled At", "Result" },
-      RowOffsets = { 0, 300, 380, 480, 695, 765 },
+      HeaderValues = { "Item Name", "Roll", "Roll Type", "Rolled At", "Result", "Other Rollers" },
+      RowOffsets = { 0, 250, 310, 400, 600, 670, 780 },
       Rows = {},
-      NonAdditiveColumns = { [2] = true, [3] = true, [4] = true, [5] = true },
+      NonAdditiveColumns = { [2] = true, [3] = true, [4] = true, [5] = true, [6] = true },
     }
     for _, roll in ipairs(Controller:GetAggregatedItemRolls(minLevel, maxLevel)) do
       local item = Controller.CharacterData.Catalogs.ItemCatalog[roll.ItemId]
       local row = { item and item.Name or ("Item ID: " .. roll.ItemId), roll.Roll,
         roll.RollType == Enum.LootRollType.Need and "Need" or "Greed", date("%Y-%m-%d %H:%M:%S", roll.Timestamp),
-        roll.Won == true and "Won" or roll.Won == false and "Lost" or "Unknown" }
+        roll.Won == true and "Won" or roll.Won == false and "Lost" or "Unknown", roll.OtherRollers or -1 }
       row.ItemId = roll.ItemId
       table.insert(tableData.Rows, row)
     end

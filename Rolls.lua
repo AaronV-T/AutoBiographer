@@ -49,11 +49,12 @@ function Rolls:OnLootHistoryChanged()
   for _, result in ipairs(Api.GetPlayerLootRolls()) do
     local record = self.SeenLootRolls[result.Key]
     if (not record) then
-      self.SeenLootRolls[result.Key] = Controller:OnItemRolled(time(), result.ItemId, result.Roll, result.RollType, result.ItemLink, result.Won)
-    elseif (type(record) == "table" and result.Won ~= nil) then
-      -- The roll number can arrive before the winner. Update the original
-      -- level's record instead of counting a second roll when it resolves.
-      record.Won = result.Won
+      self.SeenLootRolls[result.Key] = Controller:OnItemRolled(time(), result.ItemId, result.Roll, result.RollType, result.ItemLink, result.Won, result.OtherRollers)
+    elseif (type(record) == "table") then
+      -- The roll number can arrive before the winner and other players' choices.
+      -- Update the original level's record when the remaining details arrive.
+      if (result.Won ~= nil) then record.Won = result.Won end
+      if (result.OtherRollers ~= nil) then record.OtherRollers = result.OtherRollers end
     end
   end
 end

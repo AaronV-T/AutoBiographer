@@ -1,3 +1,4 @@
+Right-click chat message to save it and link it to the person who posted it.
 Summary show /played vs time recorded, milestone not showing /played but time recorded.
 Does healing include shielding?
 Fix auction house income reported as "Other sources"
@@ -13,7 +14,6 @@ Show highlights when dieing in hardcore? Share most unique stats when dieing in 
 Show pvp kills/deaths in nice screen
 All Characters summary page (collective stats)
 Bestiary of enemies encountered
-Right-click chat message to save it and link it to the person who posted it.
 Screenshot deaths?
 Gamepad UI: Re-enable notes menu items and map event button.
 Character notes and account notes
