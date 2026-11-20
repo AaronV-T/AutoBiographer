@@ -31,6 +31,9 @@ function Todo.Describe(item)
     return name .. " " .. item.Operator .. " " .. item.Count
   elseif (item.Type == "Area") then
     return "In " .. item.Area .. (item.Zone and " (" .. item.Zone .. ")" or "")
+  elseif (item.Type == "LevelUp") then
+    if (item.Level) then return "When you reach level " .. item.Level end
+    return item.Recurring ~= false and "Every level-up" or "On your next level-up"
   end
   return "Until manually completed"
 end
@@ -50,6 +53,8 @@ function Todo.Evaluate(item, context)
     if (item.Zone and string.lower(context.Zone) ~= string.lower(item.Zone)) then return false end
     return area == string.lower(context.Zone) or area == string.lower(context.SubZone or "") or
       area == string.lower(context.MinimapZone or "")
+  elseif (item.Type == "LevelUp") then
+    return item.TriggeredLevel ~= nil
   end
   return true
 end
@@ -87,7 +92,7 @@ function Todo.Save(data, selected, draft)
   if (title == "") then return nil, "Enter a task name." end
   if (#title > 240) then return nil, "The task name is too long." end
   local item = { Title = title, Type = draft.Type }
-  if (item.Type ~= "Always") then item.Recurring = draft.Recurring == true end
+  if (item.Type == "Inventory" or item.Type == "Area") then item.Recurring = draft.Recurring == true end
   if (item.Type == "Inventory") then
     local text = Trim(draft.ItemText)
     local id = tonumber(string.match(text, "item:(%d+)")) or tonumber(text)
@@ -100,13 +105,25 @@ function Todo.Save(data, selected, draft)
     item.Area = Trim(draft.Area)
     if (item.Area == "") then return nil, "Enter a city, zone, or subzone name." end
     item.Zone = draft.Zone
+  elseif (item.Type == "LevelUp") then
+    local text = Trim(draft.LevelText)
+    if (text ~= "") then
+      local level = tonumber(text)
+      if (not level or level < 2 or level == math.huge or level ~= math.floor(level)) then
+        return nil, "Enter a whole level number of 2 or higher, or leave it blank for your next level-up."
+      end
+      item.Level = level
+    else
+      item.Recurring = draft.Recurring == true
+    end
   elseif (item.Type ~= "Always") then return nil, "Choose a condition." end
   if (selected) then
     if (not Todo.Contains(data, selected)) then return nil, "This task no longer exists." end
     -- Editing a completed task's rule starts a fresh reminder.
     local ruleChanged = selected.Type ~= item.Type or selected.ItemId ~= item.ItemId or selected.Count ~= item.Count or
-      selected.Operator ~= item.Operator or selected.Area ~= item.Area or selected.Zone ~= item.Zone
+      selected.Operator ~= item.Operator or selected.Area ~= item.Area or selected.Zone ~= item.Zone or selected.Level ~= item.Level
     item.Completed = not ruleChanged and selected.Completed or nil
+    item.TriggeredLevel = not ruleChanged and selected.TriggeredLevel or nil
     item.CreatedTimestamp = selected.CreatedTimestamp
     item.CompletedTimestamp = item.Completed and selected.CompletedTimestamp or nil
     for key in pairs(selected) do selected[key] = nil end
@@ -128,6 +145,20 @@ function Todo.SetCompleted(item, completed)
   end
 end
 
+function Todo.OnLevelUp(data, newLevel)
+  if (not Readable(newLevel) or type(newLevel) ~= "number" or newLevel < 2) then return false end
+  local changed = false
+  for _, item in ipairs(data.Items) do
+    local finishedOneTime = not item.Level and item.Recurring == false and (item.TriggeredLevel or item.Completed)
+    if (item.Type == "LevelUp" and not finishedOneTime and item.TriggeredLevel ~= newLevel and (not item.Level or item.Level == newLevel)) then
+      item.TriggeredLevel = newLevel
+      Todo.SetCompleted(item, false)
+      changed = true
+    end
+  end
+  return changed
+end
+
 function Todo.Update(data, context)
   local entries, active, nonCompleted = {}, {}, {}
   for _, item in ipairs(data.Items) do
@@ -135,7 +166,8 @@ function Todo.Update(data, context)
     -- Unreadable data is unknown, not false: never re-arm on a secret value.
     -- A waiting task can also be completed. Do not immediately undo that
     -- checkbox on the same false condition; wait for a new condition cycle.
-    if (item.Type ~= "Always" and item.Recurring ~= false and matches == false and lastMatches[item] ~= false) then
+    local repeatOnCondition = (item.Type == "Inventory" or item.Type == "Area") and item.Recurring ~= false
+    if (repeatOnCondition and matches == false and lastMatches[item] ~= false) then
       Todo.SetCompleted(item, false)
     end
     if (matches ~= nil) then lastMatches[item] = matches end

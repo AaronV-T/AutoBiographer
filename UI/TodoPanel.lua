@@ -5,7 +5,8 @@ local rowHeight = 68
 local trackerRowHeight = 28
 local catalogAreasPerPage = 12
 local views = { { Key = "Incomplete", Name = "Incomplete tasks" }, { Key = "All", Name = "All tasks" } }
-local types = { { Key = "Always", Name = "Until manually completed" }, { Key = "Inventory", Name = "Inventory count" }, { Key = "Area", Name = "In an area" } }
+local types = { { Key = "Always", Name = "Until manually completed" }, { Key = "Inventory", Name = "Inventory count" },
+  { Key = "Area", Name = "In an area" }, { Key = "LevelUp", Name = "On level-up" } }
 local operators = { { Key = "<", Name = "Less than (<)" }, { Key = "<=", Name = "At most (<=)" },
   { Key = ">", Name = "Greater than (>)" }, { Key = ">=", Name = "At least (>=)" }, { Key = "=", Name = "Equal to (=)" } }
 
@@ -71,7 +72,7 @@ local function EditBox(parent, x, y, width, maximum, callback)
 end
 
 local function FocusTaskTitle(parent)
-  for _, box in ipairs({ parent.SearchBox, parent.ItemBox, parent.CountBox, parent.AreaBox, parent.AreaFilterBox }) do box:ClearFocus() end
+  for _, box in ipairs({ parent.SearchBox, parent.ItemBox, parent.CountBox, parent.AreaBox, parent.AreaFilterBox, parent.LevelBox }) do box:ClearFocus() end
   parent.TitleBox:SetFocus()
 end
 
@@ -79,6 +80,9 @@ local function Status(entry)
   if (entry.Item.Completed) then return "|cff9d9d9dCompleted|r" end
   if (entry.Matches == nil) then return "|cffffd166Waiting for readable game data|r" end
   if (entry.Active) then return "|cff35d45cActive|r" end
+  if (entry.Item.Type == "LevelUp") then
+    return entry.Item.Level and ("|cffffd166Waiting for level " .. entry.Item.Level .. "|r") or "|cffffd166Waiting for level-up|r"
+  end
   return "|cffffd166Waiting for condition|r"
 end
 
@@ -129,7 +133,7 @@ function panel:GetCatalogAreas()
 end
 
 function panel:HasFocusedTextInput()
-  for _, box in ipairs({ self.SearchBox, self.TitleBox, self.ItemBox, self.CountBox, self.AreaBox, self.AreaFilterBox }) do
+  for _, box in ipairs({ self.SearchBox, self.TitleBox, self.ItemBox, self.CountBox, self.AreaBox, self.AreaFilterBox, self.LevelBox }) do
     if (box:IsVisible() and box:HasFocus()) then return true end
   end
   return false
@@ -198,6 +202,12 @@ function panel:Initialize()
     self:UpdateEditor()
   end)
   self.TypeDropdown:SetPoint("TOPLEFT", 0, -116)
+  self.LevelLabel = Label(self.Editor, "Specific level (optional)", 14, -155)
+  self.LevelBox = EditBox(self.Editor, 18, -175, 76, 4, function(value)
+    if (self:SetDraftField("LevelText", value)) then self:UpdateEditor() end
+  end)
+  self.LevelBox:SetNumeric(true)
+  self.LevelBox:SetScript("OnEnterPressed", function(box) box:ClearFocus() end)
   self.ItemLabel = Label(self.Editor, "Item ID or link (drag an item into the box)", 14, -155)
   self.ItemBox = EditBox(self.Editor, 18, -175, 300, 512, function(value) self:SetDraftField("ItemText", value) end)
   self.ItemBox:SetScript("OnReceiveDrag", function()
@@ -385,6 +395,7 @@ function panel:LayoutPanel()
   self.TitleBox:SetWidth(editorWidth - 38)
   self.ItemBox:SetWidth(editorWidth - 38)
   self.AreaBox:SetWidth(editorWidth - 38)
+  self.LevelLabel:SetWidth(editorWidth - 28)
   local areaFilterWidth = (editorWidth - 208) * 0.85
   self.AreaFilterBox:SetWidth(areaFilterWidth)
   self.AreaFilterHint:SetWidth(areaFilterWidth - 4)
@@ -402,7 +413,7 @@ function panel:IsDirty()
     if (self.Draft[key] ~= self.OriginalDraft[key]) then return true end
   end
   local conditionFields = self.Draft.Type == "Inventory" and { "ItemText", "CountText", "Operator", "Recurring" } or
-    self.Draft.Type == "Area" and { "Area", "Zone", "Recurring" } or {}
+    self.Draft.Type == "Area" and { "Area", "Zone", "Recurring" } or self.Draft.Type == "LevelUp" and { "LevelText", "Recurring" } or {}
   for _, key in ipairs(conditionFields) do
     if (self.Draft[key] ~= self.OriginalDraft[key]) then return true end
   end
@@ -414,6 +425,7 @@ function panel:LoadDraft(item)
   self.Draft = { Title = item and item.Title or "", Type = item and item.Type or "Always",
     ItemText = item and item.ItemId and tostring(item.ItemId) or "", CountText = item and item.Count and tostring(item.Count) or "10",
     Operator = item and item.Operator or "<", Area = item and item.Area or "", Zone = item and item.Zone,
+    LevelText = item and item.Level and tostring(item.Level) or "",
     Recurring = item ~= nil and item.Type ~= "Always" and item.Recurring ~= false }
   self.OriginalDraft = {}
   for key, value in pairs(self.Draft) do self.OriginalDraft[key] = value end
@@ -421,6 +433,7 @@ function panel:LoadDraft(item)
   self.ItemBox:SetText(self.Draft.ItemText)
   self.CountBox:SetText(self.Draft.CountText)
   self.AreaBox:SetText(self.Draft.Area)
+  self.LevelBox:SetText(self.Draft.LevelText)
   self.AreaPage = 1
   self.AreaFilterBox:SetText("")
   SelectDropdown(self.TypeDropdown, self.Draft.Type)
@@ -564,11 +577,24 @@ function panel:UpdateEditor()
   self.EditorTitle:SetText(self.Selected and "Edit task" or "New task")
   self.DeleteButton:SetEnabled(self.Selected ~= nil)
   self.SaveButton:SetEnabled(self.Dirty == true)
-  self.Hint:SetText((self.Draft.Type == "Always" or not self.Draft.Recurring) and
-    "Once marked complete, this task remains hidden unless marked incomplete." or
-    "If marked complete, this task remains hidden until the condition stops matching, then matches again.")
   local inventory, area = self.Draft.Type == "Inventory", self.Draft.Type == "Area"
-  self.RecurringCheck:SetShown(inventory or area)
+  local levelUp = self.Draft.Type == "LevelUp"
+  local anyLevel = levelUp and self.Draft.LevelText == ""
+  if (levelUp) then
+    if (anyLevel) then
+      self.Hint:SetText(self.Draft.Recurring and "Appears at each level-up. Mark it complete to hide it until the next level." or
+        "Appears on your next level-up and stays until you mark it complete.")
+    else
+      self.Hint:SetText("Appears when you reach that level and stays until you mark it complete.")
+    end
+  else
+    self.Hint:SetText((self.Draft.Type == "Always" or not self.Draft.Recurring) and
+      "Once marked complete, this task remains hidden unless marked incomplete." or
+      "If marked complete, this task remains hidden until the condition stops matching, then matches again.")
+  end
+  self.LevelLabel:SetShown(levelUp)
+  self.LevelBox:SetShown(levelUp)
+  self.RecurringCheck:SetShown(inventory or area or anyLevel)
   for _, control in ipairs({ self.ItemLabel, self.ItemBox, self.ComparisonLabel, self.OperatorDropdown, self.CountLabel, self.CountBox }) do
     control:SetShown(inventory)
   end

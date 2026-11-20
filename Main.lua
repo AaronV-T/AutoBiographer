@@ -1226,6 +1226,7 @@ function EM.EventHandlers.PLAYER_LEVEL_UP(self, newLevel)
   AutoBiographer_LossOfControl:SetLevel(newLevel)
   self:UpdateTimestamps(self.PersistentPlayerInfo.CurrentZone, self.PersistentPlayerInfo.CurrentSubZone)
   self.NewLevelToAddToHistory = newLevel
+  if (Todo.OnLevelUp(Controller:GetTodos(), newLevel)) then AutoBiographer_TodoPanel:QueueRefresh() end
   
   local delay = 0.25
   C_Timer.After(delay, function()

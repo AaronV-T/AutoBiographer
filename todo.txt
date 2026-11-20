@@ -1,4 +1,3 @@
-Tasks that trigger on level up, at next level up or at specific level
 Summary show /played vs time recorded, milestone not showing /played but time recorded.
 Does healing include shielding?
 Fix auction house income reported as "Other sources"
