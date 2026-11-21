@@ -18,6 +18,7 @@ local filters = {
   { Type = "Player", Name = "Players" }, { Type = "Creature", Name = "Creatures" },
   { Type = "Item", Name = "Items" }, { Type = "Quest", Name = "Quests" },
 }
+local unitsPerPage = 12
 
 local function IsSecret(value)
   return issecretvalue and issecretvalue(value)
@@ -143,10 +144,48 @@ function SN:GetUnitSubject(unit, includeName)
   return { Type = kind, Id = id, Name = fullName }
 end
 
+function SN:GetCatalogUnits(search)
+  local choices, seen = {}, {}
+  search = string.lower(search or "")
+  local function Add(id, name, lastName)
+    if (seen[id]) then return end
+    local kind
+    if (type(id) == "number" and id > 0) then kind = "Creature"
+    elseif (type(id) == "string" and string.match(id, "^%w+%-%w+$")) then kind = "Player"
+    else return end
+    if (IsSecret(name) or type(name) ~= "string" or name == "") then name = nil end
+    if (name and kind == "Player" and not IsSecret(lastName) and type(lastName) == "string" and lastName ~= "") then
+      name = name .. " " .. lastName
+    end
+    local label = kind .. " #" .. tostring(id)
+    if (name) then label = name .. " (" .. label .. ")" end
+    seen[id] = true
+    if (not string.find(string.lower(label), search, 1, true)) then return end
+    choices[#choices + 1] = { Label = label, Subject = { Type = kind, Id = id, Name = name } }
+  end
+  local unitNotes = Controller:GetNotes().UnitNotes
+  local catalogs = Controller.CharacterData.Catalogs or {}
+  for id, unit in pairs(catalogs.UnitCatalog or {}) do
+    local name, lastName = unit.Name, unit.LastName
+    if (IsSecret(name) or type(name) ~= "string" or name == "") then
+      name, lastName = unitNotes[id] and unitNotes[id].Name, nil
+    end
+    Add(id, name, lastName)
+  end
+  -- Account notes can refer to units absent from this character's catalog.
+  for id, note in pairs(unitNotes) do Add(id, note.Name) end
+  table.sort(choices, function(a, b) return string.lower(a.Label) < string.lower(b.Label) end)
+  return choices
+end
+
 function SN:InitializeHooks()
   if (not self.UnitMenuRegistered) then
-    self.UnitMenuRegistered = Api.RegisterUnitNoteMenu(function(unit, addButton)
+    self.UnitMenuRegistered = Api.RegisterUnitNoteMenu(function(unit, addButton, context)
       local subject = self:GetUnitSubject(unit, true)
+      if (not subject) then
+        local guid, name = Api.GetMenuPlayerInfo(context)
+        if (guid) then subject = { Type = "Player", Id = HF.GetCatalogIdFromGuid(guid), Name = name } end
+      end
       if (not subject) then return end
       addButton(subject.Type == "Player" and "Edit Note and Rating" or "Edit Note", function() self:Open(subject) end)
     end)
@@ -319,7 +358,7 @@ function SN:ShowPicker(panel, kind)
   if (not picker) then
     picker = CreateFrame("Frame", nil, panel, "BasicFrameTemplate")
     panel.SubjectPickers[kind] = picker
-    picker:SetSize(400, kind == "Item" and 200 or kind == "Quest" and 180 or 160)
+    picker:SetSize(kind == "Unit" and 520 or 400, kind == "Item" and 200 or kind == "Quest" and 180 or 260)
     picker:SetPoint("CENTER")
     picker:SetFrameLevel(panel:GetFrameLevel() + 15)
     picker:EnableMouse(true)
@@ -328,7 +367,7 @@ function SN:ShowPicker(panel, kind)
     title:SetText("New " .. kind .. " Note")
     picker.Error = picker:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     picker.Error:SetPoint("BOTTOMLEFT", 24, 50)
-    picker.Error:SetSize(352, 36)
+    picker.Error:SetSize(picker:GetWidth() - 48, 36)
     picker.Error:SetJustifyH("LEFT")
     picker.Error:SetTextColor(1, 0.3, 0.3)
     picker.CancelButton = Button(picker, "Cancel", 80, function() picker:Hide() end)
@@ -395,6 +434,65 @@ function SN:ShowPicker(panel, kind)
         else picker.Error:SetText("Target a player or creature first.") end
       end)
       picker.TargetButton:SetPoint("TOPLEFT", 24, -40)
+      local help = picker:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+      help:SetPoint("TOPLEFT", 24, -78)
+      help:SetText("Or select a recorded player or creature")
+      picker.Input = CreateFrame("EditBox", nil, picker, "InputBoxTemplate")
+      picker.Input:SetPoint("TOPLEFT", 30, -100)
+      picker.Input:SetSize(460, 24)
+      picker.Input:SetAutoFocus(false)
+      picker.Input:SetMaxLetters(200)
+      picker.FilterHint = picker.Input:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+      picker.FilterHint:SetPoint("LEFT", 2, 0)
+      picker.FilterHint:SetText("Filter units by name or ID")
+      picker.Input:SetScript("OnTextChanged", function(box)
+        picker.UnitPage = 1
+        picker.FilterHint:SetShown(box:GetText() == "")
+        CloseDropDownMenus()
+      end)
+      picker.Input:SetScript("OnEscapePressed", function() picker:Hide() end)
+      picker.UnitDropdown = CreateFrame("Frame", nil, picker, "UIDropDownMenuTemplate")
+      picker.UnitDropdown:SetPoint("TOPLEFT", 8, -134)
+      UIDropDownMenu_SetWidth(picker.UnitDropdown, 448)
+      UIDropDownMenu_SetText(picker.UnitDropdown, "Choose a recorded unit")
+      UIDropDownMenu_Initialize(picker.UnitDropdown, function()
+        local choices = self:GetCatalogUnits(picker.Input:GetText())
+        local pages = math.max(1, math.ceil(#choices / unitsPerPage))
+        picker.UnitPage = math.min(picker.UnitPage or 1, pages)
+        local function PageButton(label, page)
+          local info = UIDropDownMenu_CreateInfo()
+          info.text, info.notCheckable, info.keepShownOnClick = label, true, true
+          info.func = function()
+            picker.UnitPage = page
+            CloseDropDownMenus()
+            ToggleDropDownMenu(1, nil, picker.UnitDropdown, picker.UnitDropdown, 0, 0)
+          end
+          UIDropDownMenu_AddButton(info)
+        end
+        if (picker.UnitPage > 1) then PageButton("Previous page", picker.UnitPage - 1) end
+        for index = (picker.UnitPage - 1) * unitsPerPage + 1, math.min(picker.UnitPage * unitsPerPage, #choices) do
+          local choice = choices[index]
+          local info = UIDropDownMenu_CreateInfo()
+          info.text, info.notCheckable = choice.Label, true
+          info.func = function() picker:Hide(); self:Open(choice.Subject) end
+          UIDropDownMenu_AddButton(info)
+        end
+        if (picker.UnitPage < pages) then PageButton("Next page", picker.UnitPage + 1) end
+        if (#choices == 0) then
+          local info = UIDropDownMenu_CreateInfo()
+          info.text = picker.Input:GetText() == "" and "No units recorded yet. Use Current target to add one." or "No matching units"
+          info.disabled, info.notCheckable = true, true
+          UIDropDownMenu_AddButton(info)
+        end
+      end)
+      picker.Input:SetScript("OnEnterPressed", function(box)
+        box:ClearFocus()
+        ToggleDropDownMenu(1, nil, picker.UnitDropdown, picker.UnitDropdown, 0, 0)
+      end)
+      picker:SetScript("OnHide", function()
+        picker.Input:ClearFocus()
+        CloseDropDownMenus()
+      end)
     end
   end
   panel.SubjectPicker = picker

@@ -855,14 +855,37 @@ function Api.RegisterTooltipHandler(scriptType, tooltipDataType, handler)
   end
 end
 
+function Api.GetMenuPlayerInfo(context)
+  if (not IsReadable(context, "table")) then return nil end
+  local guid = context.guid
+  if (issecretvalue and issecretvalue(guid)) then return nil end
+  if (not guid and C_ChatInfo and C_ChatInfo.GetChatLineSenderGUID) then
+    local lineID = context.lineID
+    if (issecretvalue and issecretvalue(lineID)) then return nil end
+    -- Player hyperlinks can supply the chat line ID as a string.
+    if (type(lineID) == "string") then lineID = tonumber(lineID) end
+    if (type(lineID) == "number") then
+      local success, sender = pcall(C_ChatInfo.GetChatLineSenderGUID, lineID)
+      if (success) then guid = sender end
+    end
+  end
+  if (not IsReadable(guid, "string") or not string.match(guid, "^Player%-%w+%-%w+$")) then return nil end
+  local name, surname = context.name, context.surname
+  if (not IsReadable(name, "string") or name == "") then name = nil end
+  if (name and IsReadable(surname, "string") and surname ~= "") then
+    name = name .. (Api.IsWoWForever() and " " or "-") .. surname
+  end
+  return guid, name
+end
+
 function Api.RegisterUnitNoteMenu(handler)
   if (Api.IsWoWForever() and Api.IsGamepadUIEnabled()) then return false end
   if (Menu and Menu.ModifyMenu) then
-    for _, tag in ipairs({ "SELF", "TARGET", "PLAYER", "ENEMY_PLAYER", "PARTY", "RAID_PLAYER", "FOCUS" }) do
+    for _, tag in ipairs({ "SELF", "TARGET", "PLAYER", "ENEMY_PLAYER", "PARTY", "RAID_PLAYER", "FOCUS", "FRIEND", "FRIEND_OFFLINE" }) do
       Menu.ModifyMenu("MENU_UNIT_" .. tag, function(owner, rootDescription, context)
         if (Api.IsWoWForever() and Api.IsGamepadUIEnabled()) then return end
         if (issecretvalue and issecretvalue(context)) then return end
-        handler(context and context.unit, function(label, callback) rootDescription:CreateButton(label, callback) end)
+        handler(context and context.unit, function(label, callback) rootDescription:CreateButton(label, callback) end, context)
       end)
     end
     return true
@@ -876,7 +899,7 @@ function Api.RegisterUnitNoteMenu(handler)
         local info = UIDropDownMenu_CreateInfo()
         info.text, info.func, info.notCheckable = label, callback, true
         UIDropDownMenu_AddButton(info, 1)
-      end)
+      end, dropdown)
     end)
     return true
   end
