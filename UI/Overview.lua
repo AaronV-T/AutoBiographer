@@ -314,6 +314,7 @@ function Overview:Initialize(window)
   root.Name:SetTextColor(color.r, color.g, color.b)
   root.Identity = Label(root.Hero, "GameFontHighlight")
   root.PlayTime = Label(root.Hero, "GameFontHighlight", 18)
+  root.ActualPlayTime = Label(root.Hero, "GameFontHighlightSmall", 12)
   root.Scope = Label(root.Hero, "GameFontDisableSmall")
   root.Spotlight = Card(root.Hero, color)
   root.Spotlight.Title = Label(root.Spotlight, "GameFontNormalSmall")
@@ -489,6 +490,29 @@ function Overview:OpenJourney(entry)
   end
 end
 
+function Overview:GetActualPlayTime(minLevel, maxLevel)
+  local EM = AutoBiographer_EventManager
+  local levels = Controller.CharacterData.Levels
+  local currentLevel = EM.NewLevelToAddToHistory or Controller:GetCurrentLevelNum()
+  maxLevel = math.min(maxLevel, currentLevel)
+  if (minLevel > maxLevel) then return 0 end
+  local start = minLevel == 1 and 0 or levels[minLevel] and levels[minLevel].TotalTimePlayedAtDing
+  local finish
+  if (maxLevel == currentLevel) then
+    if (not EM.TimePlayedMessageLastTimestamp) then return nil end
+    finish = EM.PersistentPlayerInfo.LastTotalTimePlayed
+    if (Readable(finish) and type(finish) == "number") then
+      finish = finish + math.max(0, math.floor(GetTime() - EM.TimePlayedMessageLastTimestamp))
+    end
+  else
+    local nextLevel = levels[maxLevel + 1]
+    finish = nextLevel and nextLevel.TotalTimePlayedAtDing
+  end
+  if (Readable(start) and Readable(finish) and type(start) == "number" and type(finish) == "number" and finish >= start) then
+    return finish - start
+  end
+end
+
 function Overview:Update(window)
   local root, values = window.Overview, window.DashboardValues
   local name, lastName = Api.GetUnitName("player")
@@ -498,6 +522,8 @@ function Overview:Update(window)
   root.Identity:SetText("Level " .. Controller:GetCurrentLevelNum() .. " " ..
     (Readable(race) and race and (race .. " ") or "") .. (Readable(className) and className or window.PlayerClass or "Adventurer"))
   root.PlayTime:SetText(HF.SecondsToTimeString(values.TimeLoggedIn or 0, true) .. " of recorded play time")
+  local actualPlayTime = self:GetActualPlayTime(window.DisplayMinLevel, window.DisplayMaxLevel)
+  root.ActualPlayTime:SetText(actualPlayTime and (HF.SecondsToTimeString(actualPlayTime, true) .. " of actual play time") or "Actual play time unavailable")
   self:RefreshModel(root)
   root.HighlightData, root.Spotlight.Data = self:BuildHighlights(window)
   for _, card in ipairs(root.Headlines) do
@@ -543,12 +569,12 @@ function Overview:Layout(window, width)
   local root, gap = window.Overview, 12
   local modelWidth = math.min(220, width * 0.25)
   Position(root, 0, 0, width, 1)
-  Position(root.Hero, 0, 0, width, 210)
+  Position(root.Hero, 0, 0, width, 205)
   if (root.Model) then Position(root.Model, 8, 6, modelWidth, 198) end
   local x, textWidth = modelWidth + 26, width - modelWidth - 42
-  for _, entry in ipairs({ { root.Name, 20, 36 }, { root.Identity, 66, 18 },
-    { root.PlayTime, 101, 24 }, { root.Scope, 130, 16 } }) do Position(entry[1], x, entry[2], textWidth, entry[3]) end
-  Position(root.Spotlight, x, 151, textWidth, 59)
+  for _, entry in ipairs({ { root.Name, 20, 36 }, { root.Identity, 56, 18 },
+    { root.PlayTime, 80, 24 }, { root.ActualPlayTime, 105, 14 }, { root.Scope, 125, 16 } }) do Position(entry[1], x, entry[2], textWidth, entry[3]) end
+  Position(root.Spotlight, x, 146, textWidth, 59)
   -- The compact hero spotlight keeps its description beside its title.
   root.Spotlight.Description:ClearAllPoints(); root.Spotlight.Description:SetPoint("TOPRIGHT", -12, -9)
   root.Spotlight.Description:SetWidth(textWidth * 0.48)
@@ -556,10 +582,10 @@ function Overview:Layout(window, width)
   root.Spotlight.Title:SetWidth(textWidth * 0.48 - 24); root.Spotlight.Name:SetWidth(textWidth - 24)
   local metricWidth = (width - 2 * gap) / 3
   for index, card in ipairs(root.Headlines) do
-    Position(card, ((index - 1) % 3) * (metricWidth + gap), 222 + math.floor((index - 1) / 3) * 113, metricWidth, 101)
+    Position(card, ((index - 1) % 3) * (metricWidth + gap), 217 + math.floor((index - 1) / 3) * 113, metricWidth, 101)
     card.Value:SetWidth(metricWidth - 58); card.Title:SetWidth(metricWidth - 28); card.Description:SetWidth(metricWidth - 28)
   end
-  local highlightsTop = 222 + math.ceil(#root.Headlines / 3) * 113 + 8
+  local highlightsTop = 217 + math.ceil(#root.Headlines / 3) * 113 + 8
   local count = root.HighlightData and #root.HighlightData or 0
   local cardWidth = (width - gap) / 2
   for index, card in ipairs(root.Highlights) do
