@@ -93,6 +93,7 @@ local headerDescriptions = {
   ["Started Casting"] = descriptions.SpellsStarted,
   ["Successfully Cast"] = descriptions.SpellsSucceeded,
   ["Over Damage"] = "Tracked damage beyond the target's remaining health. Unavailable overdamage is not estimated.",
+  ["Avg / Cast"] = "Effective damage divided by recorded successful player casts for the same spell and selected levels. Grouped spells combine ranks. A dash means no matching casts were recorded. Tracking gaps or effects reported under another spell ID can affect this estimate. The total is weighted by casts and excludes unmatched rows.",
   ["Over Healing"] = "Tracked healing beyond missing health. Unavailable overhealing is not estimated.",
   Rank = "Spell rank. A dash means no rank was recorded.",
   Level = "Statistics recorded while at this level. * indicates a missing level boundary or more than 1% of played time not recorded; + indicates the current level, still in progress.",
@@ -154,6 +155,9 @@ local function FormatValue(window, column, value, row)
     if (column == 4 and row and row.LevelStatistics.TimePlayed == 0) then return "-" end
   end
   if (IsDurationColumn(window, column)) then return FormatDuration(value) end
+  if (window.CurrentTableData.HeaderValues[column] == "Avg / Cast") then
+    return value == -1 and "-" or HF.CommaValue(HF.Round(value, 1))
+  end
   if (window.CurrentTableData.HeaderValues[column] == "Other Rollers" and value == -1) then return "Unknown" end
   if (window.CurrentTableData.HeaderValues[column] == "Rank") then
     return value == 0 and "-" or tostring(value)
@@ -195,6 +199,15 @@ function AutoBiographer_StatisticsWindow:ClearFilters()
   self:Update(true)
 end
 
+local function GetSuccessfulCasts(minLevel, maxLevel, groupBySpellName)
+  local counts = {}
+  for spellId, statistics in pairs(Controller:GetAggregatedSpellStatisticsDictionary(minLevel, maxLevel)) do
+    local key = groupBySpellName and CatalogSpell.GetDamageMeterDisplayName(Controller.CharacterData.Catalogs.SpellCatalog[spellId], spellId) or spellId
+    counts[key] = (counts[key] or 0) + (statistics[Enum.SpellTrackingType.SuccessfullyCast] or 0)
+  end
+  return counts
+end
+
 function AutoBiographer_StatisticsWindow:GetTableData(minLevel, maxLevel)
 
   -- Get table data.
@@ -217,19 +230,24 @@ function AutoBiographer_StatisticsWindow:GetTableData(minLevel, maxLevel)
     end
   elseif (self.StatisticsDisplayMode == AutoBiographerEnum.StatisticsDisplayMode.DamageDealt) then
     local abilitiesBySpellName = Controller:GetAggregatedDamageMeterAbilities({ AutoBiographerEnum.DamageOrHealingCategory.DamageDealt }, minLevel, maxLevel, true)
+    local castsBySpellName = GetSuccessfulCasts(minLevel, maxLevel, true)
     tableData = {
-      HeaderValues = { "Spell Name", "Effective Damage", "Over Damage" },
-      RowOffsets = { 0, 250, 450, 650 },
+      HeaderValues = { "Spell Name", "Effective Damage", "Over Damage", "Avg / Cast" },
+      RowOffsets = { 0, 250, 410, 570, 730 },
+      RateColumns = { [4] = { Numerator = "DamageForAverage", Denominator = "DamageCasts", Multiplier = 1, UnknownWhenEmpty = true } },
       Rows = {},
     }
     for spellName, breakdown in pairs(abilitiesBySpellName) do
-      table.insert(tableData.Rows, { spellName, breakdown.Amount - breakdown.Over, breakdown.Over })
+      local damage, casts = breakdown.Amount - breakdown.Over, castsBySpellName[spellName] or 0
+      table.insert(tableData.Rows, { spellName, damage, breakdown.Over, casts > 0 and damage / casts or -1, Casts = casts })
     end
   elseif (self.StatisticsDisplayMode == AutoBiographerEnum.StatisticsDisplayMode.DamageDealtByRank) then
     local abilitiesBySpellId = Controller:GetAggregatedDamageMeterAbilities({ AutoBiographerEnum.DamageOrHealingCategory.DamageDealt }, minLevel, maxLevel)
+    local castsBySpellId = GetSuccessfulCasts(minLevel, maxLevel)
     tableData = {
-      HeaderValues = { "Spell Name", "Rank", "Effective Damage", "Over Damage" },
-      RowOffsets = { 0, 250, 330, 490, 650 },
+      HeaderValues = { "Spell Name", "Rank", "Effective Damage", "Over Damage", "Avg / Cast" },
+      RowOffsets = { 0, 250, 330, 490, 650, 810 },
+      RateColumns = { [5] = { Numerator = "DamageForAverage", Denominator = "DamageCasts", Multiplier = 1, UnknownWhenEmpty = true } },
       Rows = {},
     }
     for spellId, breakdown in pairs(abilitiesBySpellId) do
@@ -238,7 +256,8 @@ function AutoBiographer_StatisticsWindow:GetTableData(minLevel, maxLevel)
       local rank = catalogSpell and catalogSpell.Rank
       if (type(rank) == "string") then rank = tonumber(string.match(rank, "%d+")) end
       rank = rank or Api.GetSpellRank(spellId) or 0
-      table.insert(tableData.Rows, { spellName, rank, breakdown.Amount - breakdown.Over, breakdown.Over, SpellId = spellId })
+      local damage, casts = breakdown.Amount - breakdown.Over, castsBySpellId[spellId] or 0
+      table.insert(tableData.Rows, { spellName, rank, damage, breakdown.Over, casts > 0 and damage / casts or -1, SpellId = spellId, Casts = casts })
     end
   elseif (self.StatisticsDisplayMode == AutoBiographerEnum.StatisticsDisplayMode.DamageTakenBySpell) then
     local breakdownsByUnitAndSpell = Controller:GetAggregatedDamageTakenBySpell({ AutoBiographerEnum.DamageOrHealingCategory.DamageTaken }, minLevel, maxLevel)
@@ -1008,6 +1027,10 @@ function AutoBiographer_StatisticsWindow:UpdateFilteredRows(resetScroll)
       if (self.StatisticsDisplayMode == Mode.Levels) then
         totals.RecordedTime = (totals.RecordedTime or 0) + row.LevelStatistics.TimePlayed
       end
+      if (row.Casts and row.Casts > 0) then
+        totals.DamageForAverage = (totals.DamageForAverage or 0) + row[self.CurrentIsRankView and 3 or 2]
+        totals.DamageCasts = (totals.DamageCasts or 0) + row.Casts
+      end
       for i, value in ipairs(row) do
         if (type(value) == "number" and self.CurrentTableData.HeaderValues[i] ~= "Rank" and self.CurrentTableData.HeaderValues[i] ~= "Level" and not rateColumns[i] and not nonAdditiveColumns[i]) then
           if (self.StatisticsDisplayMode == Mode.Levels and i == 2 and (value == -1 or totals[i] == -1)) then
@@ -1021,7 +1044,7 @@ function AutoBiographer_StatisticsWindow:UpdateFilteredRows(resetScroll)
   end
   for column, rate in pairs(rateColumns) do
     local denominator = totals[rate.Denominator] or 0
-    totals[column] = denominator > 0 and (totals[rate.Numerator] or 0) * rate.Multiplier / denominator or 0
+    totals[column] = denominator > 0 and (totals[rate.Numerator] or 0) * rate.Multiplier / denominator or (rate.UnknownWhenEmpty and -1 or 0)
   end
   local column = math.max(1, math.min(#self.CurrentTableData.HeaderValues, state.SortColumn))
   state.SortColumn = column
