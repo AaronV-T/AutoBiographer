@@ -618,15 +618,19 @@ function Controller:GetLevelStatistics(minLevel, maxLevel)
         ExperienceTotal = (experience[enum.ExperienceTrackingType.Kill] or 0) +
           (experience[enum.ExperienceTrackingType.Quest] or 0) + (experience[enum.ExperienceTrackingType.Discovery] or 0),
         TimePlayed = 0, AfkTime = 0, GroupedTime = 0, DistanceTravelled = 0,
+        ActualTimePlayed = statistics.TimePlayedThisLevel,
         MoneyGained = money.TotalMoneyGained or 0, MoneyLost = money.TotalMoneyLost or 0,
         Kills = 0, Quests = 0, Deaths = 0,
-        IsPartial = not recordedStarts[levelNum],
+        IsPartial = not recordedStarts[levelNum] or (levelNum < currentLevel and not recordedStarts[levelNum + 1]),
         IsInProgress = levelNum == currentLevel,
       }
       for _, area in pairs(statistics.TimeStatisticsByArea or {}) do
         entry.TimePlayed = entry.TimePlayed + (area[enum.TimeTrackingType.LoggedIn] or 0)
         entry.AfkTime = entry.AfkTime + (area[enum.TimeTrackingType.Afk] or 0)
         entry.GroupedTime = entry.GroupedTime + (area[enum.TimeTrackingType.InParty] or 0)
+      end
+      if (not entry.IsInProgress and entry.ActualTimePlayed and entry.ActualTimePlayed - entry.TimePlayed > entry.ActualTimePlayed * 0.01) then
+        entry.IsPartial = true
       end
       for _, distance in pairs(statistics.DistanceStatistics or {}) do entry.DistanceTravelled = entry.DistanceTravelled + distance end
       for _, kills in pairs(statistics.KillStatisticsByUnit or {}) do

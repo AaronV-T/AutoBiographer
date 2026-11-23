@@ -1,4 +1,3 @@
-Summary show /played vs time recorded, milestone not showing /played but time recorded.
 Does healing include shielding?
 Fix auction house income reported as "Other sources"
 Localization
