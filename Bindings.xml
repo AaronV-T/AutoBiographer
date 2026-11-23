@@ -1,0 +1,19 @@
+<Bindings>
+  <Binding name="AUTOBIOGRAPHER_TOGGLE" category="AutoBiographer">
+    AutoBiographer_MainWindow:Toggle()
+  </Binding>
+  <Binding name="AUTOBIOGRAPHER_TASKS" category="AutoBiographer">
+    if (AutoBiographer_MainWindow:IsShown() and AutoBiographer_MainWindow.ActiveSection == "Todos") then
+      AutoBiographer_MainWindow:Hide()
+    else
+      AutoBiographer_MainWindow:ShowSection("Todos")
+    end
+  </Binding>
+  <Binding name="AUTOBIOGRAPHER_NOTES" category="AutoBiographer">
+    if (AutoBiographer_MainWindow:IsShown() and AutoBiographer_MainWindow.ActiveSection == "Notes") then
+      AutoBiographer_MainWindow:Hide()
+    else
+      AutoBiographer_MainWindow:ShowSection("Notes")
+    end
+  </Binding>
+</Bindings>

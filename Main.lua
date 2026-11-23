@@ -80,6 +80,11 @@ local channelMessageTypes = {
 local damageMeterSessionRetentionCount = 5
 local saveReminderInterval = 60 * 60
 
+-- Key Bindings
+BINDING_NAME_AUTOBIOGRAPHER_TOGGLE = "Toggle main window"
+BINDING_NAME_AUTOBIOGRAPHER_TASKS = "Toggle Tasks"
+BINDING_NAME_AUTOBIOGRAPHER_NOTES = "Toggle Notes"
+
 -- Slash Commands
 
 SLASH_AUTOBIOGRAPHER1, SLASH_AUTOBIOGRAPHER2 = "/autobiographer", "/ab"
