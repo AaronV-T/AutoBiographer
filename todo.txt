@@ -1,8 +1,6 @@
 Does healing include shielding?
 Fix auction house income reported as "Other sources"
 Localization
-Addon Discord
-Keybinds (notes panel, task panel)
 Neat graphs (dmgdealt/dmgtaken/healdeat per level, dmgdealt per type per level, )
 
 Add new dungeons and raids locations. Make snapshotting work for new raid bosses, or use dungeon clearing achievements to determine snapshots to take.

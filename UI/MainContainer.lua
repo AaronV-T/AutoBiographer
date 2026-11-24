@@ -8,6 +8,8 @@ local navigationGroups = {
 local sectionLabels = { Characters = "Roster", CharacterMap = "Map", GearHistory = "Gear Log", Replay = "Adventure Replay", Events = "Event Log", Todos = "Tasks", CampfireTales = "Campfire Tales" }
 local sidebarLeft = 10
 local sidebarWidth = 136
+local discordInvite = "https://discord.gg/EDmJUz9Z8p"
+local reportInstructions = "Found a bug, have feedback, or want to suggest a feature? Share it in the AutoBiographer Discord."
 
 local function CreateNavigationButton(parent, text, width, onClick)
   local button = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
@@ -16,6 +18,74 @@ local function CreateNavigationButton(parent, text, width, onClick)
   button:SetNormalFontObject("GameFontNormalSmall")
   button:SetHighlightFontObject("GameFontHighlightSmall")
   button:SetScript("OnClick", onClick)
+  return button
+end
+
+function AutoBiographer_MainWindow:ToggleReportWindow()
+  local window = self.ReportWindow
+  if (not window) then
+    window = CreateFrame("Frame", nil, self, "BasicFrameTemplateWithInset")
+    self.ReportWindow = window
+    window:SetSize(420, 220)
+    window:SetPoint("CENTER", self, "CENTER", 0, 20)
+    window:SetFrameStrata("DIALOG")
+    window:SetFrameLevel(self:GetFrameLevel() + 20)
+    window:EnableMouse(true)
+    local title = window:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    title:SetPoint("LEFT", window.TitleBg, "LEFT", 8, 0)
+    title:SetText("Bug Reports & Feedback")
+    local body = window:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    body:SetPoint("TOPLEFT", 18, -44)
+    body:SetPoint("TOPRIGHT", -18, -44)
+    body:SetJustifyH("LEFT")
+    body:SetSpacing(2)
+    body:SetText(reportInstructions)
+    local label = window:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    label:SetPoint("TOPLEFT", body, "BOTTOMLEFT", 0, -18)
+    label:SetText("AutoBiographer Discord")
+    local link = CreateFrame("EditBox", nil, window, "InputBoxTemplate")
+    window.Link = link
+    link:SetSize(372, 22)
+    link:SetPoint("TOPLEFT", label, "BOTTOMLEFT", 6, -8)
+    link:SetAutoFocus(false)
+    link:SetJustifyH("LEFT")
+    link:SetText(discordInvite)
+    link:SetScript("OnEditFocusGained", function(box) box:HighlightText() end)
+    link:SetScript("OnEscapePressed", function() window:Hide() end)
+    link:SetScript("OnTextChanged", function(box, user)
+      if (user) then box:SetText(discordInvite); box:HighlightText() end
+    end)
+    local hint = window:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    hint:SetPoint("TOPLEFT", link, "BOTTOMLEFT", -6, -10)
+    hint:SetText("Copy the link and paste it into your browser.")
+    local close = CreateNavigationButton(window, "Close", 80, function() window:Hide() end)
+    close:SetPoint("BOTTOMRIGHT", -16, 14)
+    window:SetHeight(math.max(220, body:GetStringHeight() + 178))
+    window:SetScript("OnHide", function() link:ClearFocus() end)
+    window:Hide()
+  end
+  if (window:IsShown()) then window:Hide()
+  else window:Show(); window.Link:SetFocus(); window.Link:HighlightText() end
+end
+
+local function CreateReportButton(parent)
+  local button = CreateNavigationButton(parent, "Report", 80, function() GameTooltip:Hide(); parent:ToggleReportWindow() end)
+  local icon = button:CreateTexture(nil, "ARTWORK")
+  icon:SetTexture("Interface\\HelpFrame\\HelpIcon-Bug")
+  icon:SetSize(26, 26)
+  icon:SetPoint("LEFT", button, "LEFT", 3, 0)
+  local label = button:GetFontString()
+  label:ClearAllPoints()
+  label:SetPoint("LEFT", button, "LEFT", 29, 0)
+  label:SetPoint("RIGHT", button, "RIGHT", -6, 0)
+  label:SetJustifyH("CENTER")
+  button:SetScript("OnEnter", function(owner)
+    GameTooltip:SetOwner(owner, "ANCHOR_BOTTOMLEFT")
+    GameTooltip:SetText("Bug Reports & Feedback", 1, 0.82, 0)
+    GameTooltip:AddLine(reportInstructions, 1, 1, 1, true)
+    GameTooltip:Show()
+  end)
+  button:SetScript("OnLeave", function() GameTooltip:Hide() end)
   return button
 end
 
@@ -206,6 +276,8 @@ function AutoBiographer_MainWindow:Initialize()
     self:Hide()
   end)
   self.OptionsButton:SetPoint("TOPRIGHT", -22, -39)
+  self.ReportButton = CreateReportButton(self)
+  self.ReportButton:SetPoint("RIGHT", self.OptionsButton, "LEFT", -6, 0)
 
   self.ResizeGrip = CreateFrame("Button", nil, self)
   self.ResizeGrip:SetSize(16, 16)
@@ -229,6 +301,11 @@ function AutoBiographer_MainWindow:Initialize()
     if (self.IsMoving) then self:StopMovingOrSizing(); self.IsMoving = false; self:SaveGeometry() end
   end)
   self:SetScript("OnKeyDown", function(_, key)
+    if (self.ReportWindow and self.ReportWindow:IsShown()) then
+      self:SetPropagateKeyboardInput(key ~= "ESCAPE")
+      if (key == "ESCAPE") then self.ReportWindow:Hide() end
+      return
+    end
     local panel = self.Panels[self.ActiveSection]
     if (panel and panel.HandleKeyDown and panel:HandleKeyDown(key)) then
       self:SetPropagateKeyboardInput(false)
@@ -253,6 +330,7 @@ function AutoBiographer_MainWindow:Initialize()
     self:LayoutPanels()
   end)
   self:SetScript("OnHide", function()
+    if (self.ReportWindow) then self.ReportWindow:Hide() end
     if (self.IsResizing or self.IsMoving) then
       self:StopMovingOrSizing()
       self.IsResizing, self.IsMoving = false, false
@@ -281,7 +359,7 @@ end
 function AutoBiographer_MainWindow:LayoutPanels()
   if (not self.Initialized) then return end
   self:LayoutSidebar()
-  self.SectionTitle:SetWidth(math.max(1, self.PanelHost:GetWidth() - 140))
+  self.SectionTitle:SetWidth(math.max(1, self.PanelHost:GetWidth() - 140 - self.ReportButton:GetWidth() - 6))
   for _, panel in pairs(self.Panels) do panel:LayoutPanel() end
 end
 
