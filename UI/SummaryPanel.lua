@@ -102,6 +102,8 @@ local dashboardTabs = {
     } },
     { Title = "Money gained", Column = 2, Rows = {
       { "MoneyAuctionHouseSale", "Auction house sales", "money" },
+      { "MoneyAuctionHouseDepositReturn", "Auction deposit returns", "money" },
+      { "MoneyAuctionHouseOutbid", "Outbid refunds", "money" },
       { "MoneyLoot", "Loot", "money" },
       { "MoneyMail", "Mail", "money" },
       { "MoneyMailCod", "Mail (COD)", "money" },

@@ -510,7 +510,6 @@ function EM.EventHandlers.CHAT_MSG_LOOT(self, text, arg2, arg3, arg4, arg5, arg6
   
   local id = HelperFunctions.GetItemIdFromTextWithChatItemLink(text)
   if (not id) then
-    if (AutoBiographer_Settings.Options["EnableDebugLogging"]) then print("[AutoBiographer] Unable to get itemId from text: '" .. text .. "'.") end
     Controller:AddLog("Unable to get itemId from text: '" .. text .. "'.", AutoBiographerEnum.LogLevel.Warning)
     return
   end
@@ -528,10 +527,7 @@ function EM.EventHandlers.CHAT_MSG_LOOT(self, text, arg2, arg3, arg4, arg5, arg6
     Controller:UpdateCatalogItem(catalogItem)
   end
   
-  local quantity = 1
-  for quantityText in string.gmatch(text, "x%d+.") do
-    quantity = tonumber(string.sub(quantityText, 2, #quantityText - 1))
-  end
+  local quantity = tonumber(string.match(text, "x(%d+)%s*%.?%s*$")) or 1
 
   local itemAcquisitionMethod = nil
   if (string.find(text, "You create") == 1) then
@@ -974,15 +970,13 @@ function EM.EventHandlers.MAIL_SHOW(self, arg1, arg2)
 end
 
 function EM.EventHandlers.MAIL_INBOX_UPDATE(self, arg1, arg2)
-  --print("MAIL_INBOX_UPDATE: " .. tostring(arg1) .. ", " .. tostring(arg2))
-  if (self.MailInboxUpdatedAfterOpen) then return end
+  if (self.MailInboxUpdatedAfterOpen) then self:RefreshMailboxAuctionInfo(); return end
   self.MailInboxUpdatedAfterOpen = true
 
   self:UpdateMailboxMessages()
 end
 
 function EM.EventHandlers.UPDATE_PENDING_MAIL(self, arg1, arg2) -- Fired when receiving new mail or sometimes when reading/opening mail.
-  --print("UPDATE_PENDING_MAIL: " .. tostring(arg1) .. ", " .. tostring(arg2))
   if (not self.MailboxIsOpen) then return end
 
   self:UpdateMailboxMessages()
@@ -1256,7 +1250,6 @@ end
 function EM.EventHandlers.PLAYER_MONEY(self)
   local currentMoney = GetMoney()
   local deltaMoney = currentMoney - self.LastPlayerMoney
-  --print("PLAYER_MONEY. Delta: " .. tostring(deltaMoney))
   
   Controller:OnMoneyChanged(time(), HelperFunctions.GetCoordinatesByUnitId("player"), deltaMoney)
 
@@ -1301,7 +1294,6 @@ function EM.EventHandlers.PLAYER_MONEY(self)
 
     if (not moneyAllocatedToMail) then
       AutoBiographer_Controller:AddLog("Delta money (" .. tostring(deltaMoney) .. ") did not match scanned messages.", AutoBiographerEnum.LogLevel.Warning)
-      if (AutoBiographer_Settings.Options["EnableDebugLogging"]) then print("[AutoBiographer] Delta money (" .. tostring(deltaMoney) .. ") did not match scanned messages.") end
     end
   elseif (self.MerchantIsOpen) then
     if (deltaMoney > 0) then
@@ -1898,7 +1890,6 @@ function EM:MailMoneyTakenFromMultipleMessages(messages)
 end
 
 function EM:MailMoneyTakenFromOneMessage(message)
-  --print("Message match: " .. message.sender)
   
   if (AutoBiographer_Settings.Options["EnableDebugLogging"]) then
     local sender = "Unknown Sender"
@@ -2410,13 +2401,39 @@ function EM:OnUnitAura(unitId, updateInfo)
   end
 end
 
+function EM:RefreshMailboxAuctionInfo()
+  local messages = self.MailboxMessages
+  local loaded = GetInboxNumItems()
+  -- Inbox indices can shift after mail is removed. Only refresh the same snapshot.
+  if (not messages or #messages ~= loaded) then return end
+  for i, message in ipairs(messages) do
+    if (message.isFromAuctionHouse and not message.auctionHouseMessageType and not message.moneyIsAssumedTaken) then
+      local _, _, sender, subject, money = GetInboxHeaderInfo(i)
+      if (sender == message.sender and money == message.money) then
+        local invoiceType, _, _, _, _, deposit = GetInboxInvoiceInfo(i)
+        if (invoiceType == "seller" and tonumber(deposit)) then
+          message.auctionHouseMessageType = AutoBiographerEnum.AuctionHouseMessageType.Sold
+          message.auctionDeposit = tonumber(deposit)
+        elseif (invoiceType == "buyer") then
+          message.auctionHouseMessageType = AutoBiographerEnum.AuctionHouseMessageType.Bought
+        elseif (subject and string.find(subject, "Auction cancelled")) then
+          message.auctionHouseMessageType = AutoBiographerEnum.AuctionHouseMessageType.Canceled
+        elseif (subject and string.find(subject, "Auction expired")) then
+          message.auctionHouseMessageType = AutoBiographerEnum.AuctionHouseMessageType.Expired
+        elseif (subject and string.find(subject, "Outbid on")) then
+          message.auctionHouseMessageType = AutoBiographerEnum.AuctionHouseMessageType.Outbid
+        end
+      end
+    end
+  end
+end
+
 function EM:UpdateMailboxMessages() 
-  --print ("Start UpdateMailboxMessages")
   self.MailboxUpdatesRunning = self.MailboxUpdatesRunning + 1
 
   local mailboxMessages = {}
 
-  local _, totalItems = GetInboxNumItems()
+  local totalItems = GetInboxNumItems()
   for i = 1, totalItems do
     local _, _, sender, subject, money, codAmount, _, _, _, _, _, _, _ = GetInboxHeaderInfo(i)
 
@@ -2482,7 +2499,6 @@ function EM:UpdateMailboxMessages()
   end
 
   self.MailboxUpdatesRunning = self.MailboxUpdatesRunning - 1
-  --print ("End UpdateMailboxMessages")
 end
 
 function EM:UpdatePlayerCampAuras(trackChanges)

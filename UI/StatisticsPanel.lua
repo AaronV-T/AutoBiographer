@@ -499,7 +499,7 @@ function AutoBiographer_StatisticsWindow:GetTableData(minLevel, maxLevel)
   elseif (self.StatisticsDisplayMode == AutoBiographerEnum.StatisticsDisplayMode.Time) then
     local timeStatisticsByArea = Controller:GetAggregatedTimeStatisticsDictionary(minLevel, maxLevel)
     tableData = {
-      HeaderValues = { "Area", "AFK", "Casting", "Dead", "Combat", "Total", "Taxi", "Grouped", "Gamepad", "Fishing", "Loss of Control" },
+      HeaderValues = { "Area", "Total", "AFK", "Casting", "Dead", "Combat", "Taxi", "Grouped", "Gamepad", "Fishing", "Loss of Control" },
       RowOffsets = { 0, 225, 285, 345, 405, 465, 525, 585, 645, 705, 765, 865 },
       Rows = {},
     }
@@ -521,11 +521,11 @@ function AutoBiographer_StatisticsWindow:GetTableData(minLevel, maxLevel)
       if (not dictAggregatedByZone[zone]) then
         dictAggregatedByZone[zone] = {
           zone,
+          loggedIn,
           afk,
           casting,
           deadOrGhost,
           inCombat,
-          loggedIn,
           onTaxi,
           inParty,
           gamepadUI,
@@ -533,11 +533,11 @@ function AutoBiographer_StatisticsWindow:GetTableData(minLevel, maxLevel)
           lossOfControl,
         }
       else
-        dictAggregatedByZone[zone][2] = dictAggregatedByZone[zone][2] + afk
-        dictAggregatedByZone[zone][3] = dictAggregatedByZone[zone][3] + casting
-        dictAggregatedByZone[zone][4] = dictAggregatedByZone[zone][4] + deadOrGhost
-        dictAggregatedByZone[zone][5] = dictAggregatedByZone[zone][5] + inCombat
-        dictAggregatedByZone[zone][6] = dictAggregatedByZone[zone][6] + loggedIn
+        dictAggregatedByZone[zone][2] = dictAggregatedByZone[zone][2] + loggedIn
+        dictAggregatedByZone[zone][3] = dictAggregatedByZone[zone][3] + afk
+        dictAggregatedByZone[zone][4] = dictAggregatedByZone[zone][4] + casting
+        dictAggregatedByZone[zone][5] = dictAggregatedByZone[zone][5] + deadOrGhost
+        dictAggregatedByZone[zone][6] = dictAggregatedByZone[zone][6] + inCombat
         dictAggregatedByZone[zone][7] = dictAggregatedByZone[zone][7] + onTaxi
         dictAggregatedByZone[zone][8] = dictAggregatedByZone[zone][8] + inParty
         dictAggregatedByZone[zone][9] = dictAggregatedByZone[zone][9] + gamepadUI

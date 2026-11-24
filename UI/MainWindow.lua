@@ -397,6 +397,25 @@ function AutoBiographer_DebugWindow:Initialize()
 
   frame.ScrollFrame.Content.ChildrenCount = 0
 
+  frame.CopyButton = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+  frame.CopyButton:SetSize(80, 22)
+  frame.CopyButton:SetPoint("TOPRIGHT", -32, -2)
+  frame.CopyButton:SetText("Copy log")
+  frame.CopyButton:SetNormalFontObject("GameFontNormalSmall")
+  frame.CopyButton:SetHighlightFontObject("GameFontHighlightSmall")
+  frame.CopyButton:SetScript("OnClick", function() frame:CopyLog() end)
+
+  local onKeyDown = frame:GetScript("OnKeyDown")
+  frame:SetScript("OnKeyDown", function(self, key)
+    if (self.CopyWindow and self.CopyWindow:IsShown()) then
+      self:SetPropagateKeyboardInput(key ~= "ESCAPE")
+      if (key == "ESCAPE") then self.CopyWindow:Hide() end
+    else onKeyDown(self, key) end
+  end)
+  frame:HookScript("OnHide", function()
+    if (frame.CopyWindow) then frame.CopyWindow:Hide() end
+  end)
+
   frame.LogsUpdated = function(self) -- This is called when a new debug log is added.
     if (self:IsVisible()) then
       self:Update()
@@ -405,6 +424,48 @@ function AutoBiographer_DebugWindow:Initialize()
   
   frame:Hide()
   return frame
+end
+
+function AutoBiographer_DebugWindow:CopyLog()
+  local window = self.CopyWindow
+  if (not window) then
+    window = CreateFrame("Frame", nil, self, "BasicFrameTemplateWithInset")
+    self.CopyWindow = window
+    window:SetSize(680, 440)
+    window:SetPoint("CENTER")
+    window:SetFrameLevel(self:GetFrameLevel() + 10)
+    window:EnableMouse(true)
+    local title = window:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    title:SetPoint("LEFT", window.TitleBg, "LEFT", 8, 0)
+    title:SetText("Copy debug log")
+    window.Scroll = CreateFrame("ScrollFrame", nil, window, "InputScrollFrameTemplate")
+    window.Scroll:SetPoint("TOPLEFT", 16, -36)
+    window.Scroll:SetPoint("BOTTOMRIGHT", -34, 48)
+    if (window.Scroll.CharCount) then window.Scroll.CharCount:Hide() end
+    local editBox = window.Scroll.EditBox
+    editBox:SetWidth(624)
+    editBox:SetFontObject("ChatFontNormal")
+    editBox:SetAutoFocus(false)
+    editBox:SetScript("OnEscapePressed", function() window:Hide() end)
+    local hint = window:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    hint:SetPoint("BOTTOMLEFT", 16, 20)
+    hint:SetText("Press Ctrl+C to copy the selected log.")
+    local close = CreateFrame("Button", nil, window, "UIPanelButtonTemplate")
+    close:SetSize(80, 24)
+    close:SetPoint("BOTTOMRIGHT", -16, 14)
+    close:SetText("Close")
+    close:SetScript("OnClick", function() window:Hide() end)
+    window:SetScript("OnHide", function() editBox:ClearFocus() end)
+  end
+  local lines = {}
+  for _, entry in ipairs(Controller:GetLogs()) do lines[#lines + 1] = entry.Text end
+  local text = table.concat(lines, "\n")
+  local editBox = window.Scroll.EditBox
+  editBox:SetMaxLetters(math.max(1, #text))
+  editBox:SetText(text)
+  window:Show()
+  editBox:SetFocus()
+  editBox:HighlightText()
 end
 
 
