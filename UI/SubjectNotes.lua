@@ -45,12 +45,17 @@ function SN:AddTooltip(tooltip, subject)
   local collection = Notes.GetCollection(Controller:GetNotes(), subject)
   local note = collection and collection[subject.Id]
   if (not note) then return end
+  local addedLine = false
   if (subject.Type == "Player") then
     tooltip:AddLine("Behavior: " .. self:GetRatingText(note.BehaviorRating) .. " | Skill: " .. self:GetRatingText(note.SkillRating), 1, 1, 1, true)
+    addedLine = true
   end
   local preview = Notes.GetPreview(note, 12)
-  if (preview ~= "") then tooltip:AddLine("Note: " .. preview, 0.6, 0.85, 1, true) end
-  tooltip:Show()
+  if (preview ~= "") then
+    tooltip:AddLine("Note: " .. preview, 0.6, 0.85, 1, true)
+    addedLine = true
+  end
+  if (addedLine) then tooltip:Show() end
 end
 
 function SN:GetEntries()

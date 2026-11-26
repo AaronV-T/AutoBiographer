@@ -1789,9 +1789,8 @@ Api.RegisterTooltipHandler("OnTooltipSetItem", "Item", function(self, data)
 
   if (AutoBiographer_Settings.Options["ShowDiscoveryInfoOnToolTips"] and AutoBiographer_Databases.ItemDatabase and not AutoBiographer_Databases.ItemDatabase[itemId]) then
     self:AddLine("Added in Forever")
+    self:Show()
   end
-  
-  self:Show()
 end)
 
 local unitTooltipStates = setmetatable({}, { __mode = "k" })
@@ -1819,6 +1818,7 @@ Api.RegisterTooltipHandler("OnTooltipSetUnit", "Unit", function(self)
   if (state.UnitGuid == unitGuid) then return end
   -- Mark before adding lines or showing the tooltip, which can trigger callbacks.
   state.UnitGuid = unitGuid
+  local addedLine = false
 
 	if (AutoBiographer_Settings.Options["ShowKillCountOnUnitToolTips"] and canAttack) then
     local killStatistics = Controller:GetAggregatedKillStatisticsByCatalogUnitId(catalogUnitId, 1, 9999)
@@ -1827,6 +1827,7 @@ Api.RegisterTooltipHandler("OnTooltipSetUnit", "Unit", function(self)
     else
       self:AddLine("Killed " .. tostring(KillStatistics.GetSum(killStatistics, { AutoBiographerEnum.KillTrackingType.TaggedAssist, AutoBiographerEnum.KillTrackingType.TaggedGroupAssistOrKillingBlow, AutoBiographerEnum.KillTrackingType.TaggedKillingBlow })) .. " times.")
     end
+    addedLine = true
   end
 
   if (AutoBiographer_Settings.Options["ShowFriendlyPlayerToolTips"] and not canAttack and isPlayer) then
@@ -1852,15 +1853,17 @@ Api.RegisterTooltipHandler("OnTooltipSetUnit", "Unit", function(self)
 
     if (tooltipString ~= "") then
       self:AddLine(tooltipString)
+      addedLine = true
     end
 	end
 
   if (AutoBiographer_Settings.Options["ShowDiscoveryInfoOnToolTips"] and HelperFunctions.GetUnitTypeFromCatalogUnitId(catalogUnitId) == AutoBiographerEnum.UnitType.Creature and
       AutoBiographer_Databases.NpcDatabase and not AutoBiographer_Databases.NpcDatabase[catalogUnitId]) then
     self:AddLine("Added in Forever")
+    addedLine = true
   end
 
-	self:Show()
+  if (addedLine) then self:Show() end
 end)
 
 -- *** Miscellaneous Member Functions ***
