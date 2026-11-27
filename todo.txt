@@ -1,3 +1,5 @@
+Fix buffs
+Don't automatically share milestones
 Does healing include shielding?
 Localization
 Neat graphs (dmgdealt/dmgtaken/healdeat per level, dmgdealt per type per level, )

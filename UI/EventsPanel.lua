@@ -1,4 +1,5 @@
 local Controller = AutoBiographer_Controller
+local Api = AutoBiographer_Api
 local HF = HelperFunctions
 local Enum = AutoBiographerEnum
 
@@ -496,7 +497,18 @@ function AutoBiographer_EventWindow:UpdateDetails(resetScroll)
     self.DetailsTitle:SetText(entry.Category .. " | " ..
       (entry.Event.Timestamp and HF.TimestampToDateString(entry.Event.Timestamp) or "Unknown date"))
     self.DetailsLocation:SetText(entry.Location)
-    self.DetailsText:SetText(entry.Description)
+    local description = entry.Description
+    if (entry.Event.SubType == Enum.EventSubType.QuestTurnIn) then
+      local rewards = {}
+      if (entry.Event.XpGained ~= nil) then
+        rewards[#rewards + 1] = "XP gained: " .. HF.CommaValue(entry.Event.XpGained)
+      end
+      if (entry.Event.MoneyGained ~= nil) then
+        rewards[#rewards + 1] = "Money gained: " .. Api.FormatMoney(entry.Event.MoneyGained)
+      end
+      if (#rewards > 0) then description = description .. "\n" .. table.concat(rewards, " | ") end
+    end
+    self.DetailsText:SetText(description)
   else
     self.DetailsTitle:SetText("Event details")
     self.DetailsLocation:SetText("")
